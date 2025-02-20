@@ -1,0 +1,10 @@
+Parameters: D_out=6, H=64, N_H=4, D_lift=64, learning_rate=0.001
+ Mean Error: 7.664761066436768
+ 
+SVD Parameters:                         num_eigenfunc=6, H=32, N_H=2, lifting_dim=64, learning_rate=0.001
+                        Mean Error: 4.941493988037109,                         ORN Error: 4.12911838054697e-09
+SVD Parameters:         Alpha=0.0, alpha_growth_rate=0.01, epochs=500, wno_stable_epoch=100        num_eigenfunc=5, H=32, N_H=2, lifting_dim=64, learning_rate=0.001
+        Mean Error: 1.0656154155731201,         ORN Error: 4.972174849626754e-08
+
+SVD Parameters:         Alpha=0.021081043407320976, initial_alpha=0, epochs=500, wno_stable_epoch=100        num_eigenfunc=6, H=32, N_H=2, lifting_dim=64, learning_rate=0.001
+        Mean Error: 0.9677414894104004,         ORN Error: 4.108718254514088e-09

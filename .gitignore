@@ -1,0 +1,8 @@
+*.npy
+*.pyc
+
+/home/noam.koren/multiTS/PDE/neural_operator/MNO/models/
+/home/noam.koren/multiTS/PDE/neural_operator/MNO/models_old/
+
+*model
+*.png
