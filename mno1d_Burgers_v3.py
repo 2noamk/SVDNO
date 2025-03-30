@@ -224,9 +224,17 @@ class MNO_Net_Gramm(nn.Module):
 
 """ Read data """
 def read_data(data_path, ntrain, ntest, sub, batch_size):
-    dataloader = MatReader(data_path)
-    x_data = dataloader.read_field('a')[:,::sub] # x_data = [2048, grid_size]
-    y_data = dataloader.read_field('u')[:,::sub]
+    # dataloader = MatReader(data_path)
+    # x_data = dataloader.read_field('a')[:,::sub] # x_data = [2048, grid_size]
+    # y_data = dataloader.read_field('u')[:,::sub]
+
+
+    f = h5py.File('/home/noam.koren/multiTS/PDE/data/burgers_v1000_t200_r1024_N2048.mat')
+
+    # input data [domain_idx,run_idx]
+    x_data = torch.from_numpy(f['input'][:,:].astype(np.float32)).T
+    # output data [domain_idx,t_idx,run_idx]
+    y_data = torch.from_numpy(f['output'][:,-1,:].astype(np.float32)).T
 
     x_train = x_data[:ntrain,:]
     y_train = y_data[:ntrain,:]
@@ -247,8 +255,8 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader, ntrain, nte
                    plot=False, save_model=False):
     
     """ Training and testing """
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-6)
-    scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma)
+    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma, verbose=False)
     myloss = LpLoss(size_average=False)
     
     train_loss = torch.zeros(epochs)
@@ -274,13 +282,16 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader, ntrain, nte
             orn_s = torch.mean(((gramm - uni).flatten())**2)
             
             l2_orn = l2 + orn_s
-            l2_orn.backward()
+            
+            mse_orn = mse + orn_s
+            mse_orn.backward()
 
             optimizer.step()
-            scheduler.step()
             train_mse += mse.item()
             train_l2 += l2.item()
             train_orn += orn_s.item()
+            
+        scheduler.step()
             
         model.eval()
         test_l2 = 0.0
@@ -395,15 +406,14 @@ batch_size = 20
 learning_rate = 0.001
 
 epochs = 500
-step_size = 50   # weight-decay step size
+step_size = 100   # weight-decay step size
 gamma = 0.5      # weight-decay rate
 
 
-num_eigenfunc = 9       
+num_eigenfunc = 4       
 H = 32           # hidden layer dimensionality
-N_H = 5          # number of hidden layers
-lifting_dim = 64 # the latent dimensionality
-
+N_H = 3          # number of hidden layers
+lifting_dim = 32 # the latent dimensionality
 
 sub = 2**3       # subsampling rate
 grid_size = 2**13 // sub # total grid size divided by the subsampling rate

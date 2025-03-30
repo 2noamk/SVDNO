@@ -1,3 +1,38 @@
+MNO_1D_v1000.py
+Train MSE Loss: 0.000605, ORN Loss: 0.000000
+Test MSE Loss: 0.000776, ORN Loss: 0.000000
+Test MAE Loss: 0.017165, ORN Loss: 0.000047
+Mean Error: 16.999968
+Orn Error: 6.682512e-07
+
+wno v1000
+Mean Error: 3.3299286
+R10:
+Mean Error: 0.9781326
+MSE Error: 0.0065638013
+
+mno v1000
+Mean Error: 64.8303
+Orn Error: 5.381984e-07
+Mean Error: 18.353765
+Orn Error: 5.14262e-09
+
+svd:
+Mean Error: 13.545297
+Orn Error: 3.661902e-09
+
+Mean Error: 14.871712
+Orn Error: 8.89714e-09
+
+r10:
+Mean Error: 6.2792754
+Orn Error: 3.386731e-08
+MSE Error: 0.07267624
+
+
+Version_2_0_0/wno1d_Burger_discontinuous.py                                                                
+Mean Testing Error: 5.8463206 %
+
 MNO_1D.py
 Mean Error: 191.57915
 Orn Error: 4.2249513e-11
@@ -5,6 +40,12 @@ Orn Error: 4.2249513e-11
 SVD_1D.py
 Mean Error: 5.853093
 Orn Error: 8.169452e-08  cosine shced e-4
+
+
+MNO_1D_v1000
+Train MSE Loss: 0.000610, ORN Loss: 0.000001
+Test MSE Loss: 0.017177, ORN Loss: 0.000226
+
 
 Fourier SVD:
 

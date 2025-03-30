@@ -14,7 +14,6 @@ from functools import partial
 """ Utility functions for --loading data, 
                           --data normalization, 
                           --data standerdization, and 
-                          --loss evaluation 
 
 The base codes are taken from the repo: https://github.com/zongyi-li/fourier_neural_operator
 """

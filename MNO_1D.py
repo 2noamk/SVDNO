@@ -337,7 +337,7 @@ n_batch = 20 # batchsize
 # extract data
 ################################################################
 # read matlab data
-f = h5py.File('/home/noam.koren/multiTS/PDE/data/burgers.mat')
+f = h5py.File('/home/noam.koren/multiTS/PDE/data/burgers_v1000_t200_r1024_N2048.mat')
 
 # all domain data
 domain      = (f['domain'][:,0])

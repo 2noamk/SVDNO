@@ -318,7 +318,7 @@ lifting_dim = 64
 ################################################################
 # read matlab data
 # f = h5py.File('burgers.mat')
-f = h5py.File('/home/noam.koren/multiTS/PDE/data/burgers.mat')
+f = h5py.File('/home/noam.koren/multiTS/PDE/neural_operator/MNO/MNO_1D.py')
 # f = scipy.io.loadmat('/home/noam.koren/multiTS/PDE/data/burgers_data_R10.mat')
 
 

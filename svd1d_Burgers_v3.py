@@ -88,7 +88,8 @@ class kernel_operator(nn.Module):
         # phi = (batch_size = n, num_eigenfunc = k, grid_size = j)
         # integrand = (batch_size = n, lifting_dim = i, num_eigenfunc = k, grid_size = j)
         # multiply for fixed n, j: v_t[n,:,j] with dim i, phi[n,:,j] with dim k, 
-        # outer product: v_t[n,:,j]* phi[n,:,j] - has dim: i*k
+        # outer pro
+        # duct: v_t[n,:,j]* phi[n,:,j] - has dim: i*k
         integrand = torch.einsum('nij,nkj->nikj', v_t, phi)
         
         # construct domain-of-integration tensor
@@ -161,7 +162,7 @@ class MNO_Net_Gramm(nn.Module):
         """
         The total network. We've hardcoded 4 kernel layers here
         """
-        
+
         self.grid_range = grid_range 
         self.kernel_layers = kernel_layers
         # The MLP
@@ -240,6 +241,14 @@ def read_data(data_path, ntrain, ntest, sub, batch_size):
     x_data = dataloader.read_field('a')[:,::sub] # x_data = [2048, grid_size]
     y_data = dataloader.read_field('u')[:,::sub]
 
+
+    # f = h5py.File('/home/noam.koren/multiTS/PDE/data/burgers_v1000_t200_r1024_N2048.mat')
+
+    # # input data [domain_idx,run_idx]
+    # x_data = torch.from_numpy(f['input'][:,:].astype(np.float32)).T
+    # # output data [domain_idx,t_idx,run_idx]
+    # y_data = torch.from_numpy(f['output'][:,-1,:].astype(np.float32)).T
+
     x_train = x_data[:ntrain,:]
     y_train = y_data[:ntrain,:]
     x_test = x_data[-ntest:,:]
@@ -259,9 +268,11 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader, ntrain, nte
                    plot=False, save_model=False):
     
     """ Training and testing """
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-6)
-    # scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=iterations)
+    # optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-6)    
+    # scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=iterations)
+    
+    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma, verbose=False)
 
     myloss = LpLoss(size_average=False)
     
@@ -288,15 +299,18 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader, ntrain, nte
             orn_psi = torch.mean(((gramm_psi.to(device) - uni).flatten())**2)
             orn_s = orn_phi + orn_psi
             
-            l2_orn = l2 + orn_s
-            l2_orn.backward()
+            # l2_orn = l2 + orn_s
+            # l2_orn.backward()
+            mse_orn = mse + orn_s
+            mse_orn.backward()
 
             optimizer.step()
             train_mse += mse.item()
             train_l2 += l2.item()
             train_orn += orn_s.item()
          
-            scheduler.step()   
+        scheduler.step() # !!!  
+        
         model.eval()
         test_l2 = 0.0
         test_orn = 0.0
@@ -328,6 +342,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader, ntrain, nte
     """ Prediction """
     pred = []
     test_e = []
+    test_mse = []
     test_orn = []
     batch_size = 1
     test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test), batch_size=1, shuffle=False)
@@ -340,6 +355,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader, ntrain, nte
 
             out, gramm_phi, gramm_psi = model(x)
             test_l2 = myloss(out.view(batch_size, -1), y.view(batch_size, -1)).item()
+            mse = torch.mean(torch.square(out.view(batch_size, -1) -y.view(batch_size, -1)))
 
             
             uni = torch.eye(gramm_phi.size()[0]).to(device)
@@ -350,6 +366,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader, ntrain, nte
             test_orn.append(orn_s)
 
             test_e.append(test_l2)
+            test_mse.append( mse )
             pred.append(out)
             print("Batch-{}, Test-loss-{:0.6f}, Test-orn-{:0.6f}".format(index, test_l2, test_orn[-1]))
             index += 1
@@ -357,8 +374,11 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader, ntrain, nte
     pred = torch.cat((pred))
     test_e = torch.tensor((test_e)) 
     test_orn = torch.tensor((test_orn))  
+    test_mse = torch.tensor((test_mse))
     print('Mean Error:', 100*torch.mean(test_e).numpy())
     print('Orn Error:', torch.mean(test_orn).numpy())
+    print('MSE Error:', 100*torch.mean(test_mse).numpy())
+
 
 
     """ Plotting """  
@@ -416,13 +436,13 @@ batch_size = 20
 learning_rate = 0.001
 
 epochs = 500
-step_size = 50   # weight-decay step size
+step_size = 100   # weight-decay step size
 gamma = 0.5      # weight-decay rate
 
-num_eigenfunc = 16       
+num_eigenfunc = 4       
 H = 32           # hidden layer dimensionality
 N_H = 2          # number of hidden layers
-lifting_dim = 64 # the latent dimensionality
+lifting_dim = 32 # the latent dimensionality
 
 sub = 2**3       # subsampling rate
 grid_size = 2**13 // sub # total grid size divided by the subsampling rate

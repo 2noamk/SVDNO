@@ -141,10 +141,6 @@ class MLP(nn.Module):
         self.sigma  = torch.nn.Parameter(torch.tensor(1.))
         self.sigma.requires_grad= True
 
-
-
-
-
     def forward(self, x):
         "Feedforward, nonlinearity is sinusoid"
         # input layer + nonlinearity
@@ -178,10 +174,8 @@ class kernel_operator(nn.Module):
         self.w_lin              = nn.Linear(D_lift, D_lift)
 
         # kernel parameterisation
-        self.mp                 = Parameter(torch.randn(D_out,D_lift,D_lift))
+        self.mp = Parameter(torch.randn(D_out,D_lift,D_lift))
         self.mp.requires_grad   = True
-
-
 
     def forward(self, v_t, phi, domain):
         "Feedforward, nonlinearity is ReLU"
@@ -190,7 +184,7 @@ class kernel_operator(nn.Module):
         q_integrand         = torch.einsum('nlxyt,njxyt->nljxyt', phi, v_t).to(device)
         # do x integral
         x_dom               = domain[:,0,0,0].to(device)
-        x_integrand         = torch.einsum('x,nljxyt->nljxyt', x_dom, torch.ones_like(q_integrand))
+        x_integrand         = torch.einsum('x, nljxyt->nljxyt', x_dom, torch.ones_like(q_integrand))
         integral_x          = torch.trapz(q_integrand, x_integrand,     dim=3)
         # do y integral
         y_dom               = domain[0,:,0,1].to(device)
@@ -206,7 +200,7 @@ class kernel_operator(nn.Module):
         mercer_kernel   = torch.einsum('nlxyt,lij,nlj->nixyt', phi, self.mp, q)
 
         # Do final non-linearity to find full kernel operation
-        output = F.relu( self.w_lin(v_t.permute(0,4,2,3,1)).permute(0,4,2,3,1)   + mercer_kernel )
+        output = F.relu(self.w_lin(v_t.permute(0,4,2,3,1)).permute(0,4,2,3,1) + mercer_kernel)
 
         return output
 
@@ -218,10 +212,6 @@ class gramm_matrix(nn.Module):
         super(gramm_matrix, self).__init__()
 
         self.MNO_MLP = MLP(D_in, D_out, H, N_H)
-
-
-
-
 
     def forward(self, mesh_res, ax_res, n_sigma, sigma, mu):
         "Feed-forward. No non-linearities or learning parameters here"
@@ -250,6 +240,7 @@ class gramm_matrix(nn.Module):
 
 
         return gramm_matrix
+    
 
 ################################################################
 ####################### The full model #########################
@@ -281,7 +272,6 @@ class MNO_Net_Gramm(nn.Module):
         self.fc2 = nn.Linear(2*D_lift, 1)
 
     def forward(self, ax, domain, mesh_res=20, ax_res=20, n_sigma=2):
-
 
         sizes = ax.size()
         n_batch = sizes[0]
@@ -354,8 +344,8 @@ sub = 1
 n_batch = 10 # batchsize
 
 
-TRAIN_PATH = '/home/noam.koren/multiTS/PDE/data/ns_V1e-3_N5000_T50.mat'
-TEST_PATH =  '/home/noam.koren/multiTS/PDE/data/ns_V1e-3_N5000_T50.mat'
+TRAIN_PATH = '/home/noam.koren/multiTS/PDE/data/ns_V1e-4_N10000_T30.mat'
+TEST_PATH =  '/home/noam.koren/multiTS/PDE/data/ns_V1e-4_N10000_T30.mat'
 
 ################################################################
 # extract data
