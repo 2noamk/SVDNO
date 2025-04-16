@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import matplotlib.pyplot as plt
 import numpy as np
 
 from utils import *
@@ -45,6 +46,73 @@ class LowRankKernelLayer(nn.Module):
         self.d = d
         self.K = K
         self.dx = dx  # For numerical integration scaling
+    
+    def forward(self, v_t, s, u):
+        """
+        v: (batch, d, N)  -> the function values v_j(x_m)
+        s: (batch, N, d, K) -> s_i(z(x_n)) in R^K, for i=1..d
+        u: (batch, N, d, K) -> u_j(z(x_m)) in R^K, for j=1..d
+
+        We assume s, u have already been computed from an MLP and reshaped to match (d,K).
+        """
+        B, d, N = v_t.shape
+        ## First calculate inner product of v_t and ו
+        # construct integrand-tensor  
+        # v_t = (batch_size = n, lifting_dim = i, grid_size = j), 
+        # u = (batch_size = n, num_eigenfunc = k, grid_size = j)
+        # integrand = (batch_size = n, lifting_dim = i, num_eigenfunc = k, grid_size = j)
+        # multiply for fixed n, j: v_t[n,:,j] with dim i, phi[n,:,j] with dim k, 
+        # outer pro
+        # duct: v_t[n,:,j]* phi[n,:,j] - has dim: i*k
+        integrand = torch.einsum('nij,nkj->nikj', v_t, u)
+        
+        integration_domain = torch.einsum('nj,nikj->nikj', domain, torch.ones_like(integrand))
+
+        # integral[latent_dimension_idx, eigenfunction_idx]
+        # performs integration using the trapezoidal rule along the grid dim, dim 3, j, (start at dim 0).
+        # integral = (batch_size = n, lifting_dim = i, num_eigenfunc = k)
+        integral = torch.trapz(integrand, integration_domain, dim=3)
+        
+        #sum on i: so integral will be n,k and put the result in U 
+        U = integral.sum(dim=1)  # shape: (n, k)
+
+        
+        # s is n,k multiply: s*U^T
+        output = torch.matmul(s, U.transpose(0, 1))  # (n, k) @ (k, n) → (n, n)
+
+        
+        mercer_kernel = torch.einsum('nlx,nik->nix', s, integral)
+
+        # multiply u_jk(x_m)*v_j(x_m) for each m, j, k
+        # shape after multiplication: (B, N, d, K)
+        u_times_v = u[..., :] * v_perm.unsqueeze(-1)  # broadcasting v along last dimension
+        # sum over m => dimension 1, so we get (B, d, K) after sum
+        # but be mindful that the dimension order is currently (B, N, d, K).
+        # So we want sum over N=1 => index 1
+        U_ = torch.sum(u_times_v, dim=1) * self.dx  # shape (B, d, K)
+
+        # 2) Sum over j to get "global" (K)-vector for each batch
+        #    We want: sum_j U_{j,k}, giving us a single (K)-vector for each batch
+        #    But note that U_ is (B, d, K), so sum over j => dimension 1
+        #    -> shape: (B, K)
+        U_agg = torch.sum(U_, dim=1)  # shape (B, K)
+
+        # 3) Now for each x_n, i => y_i(x_n) = s_i(x_n)^T * U_agg
+        #    s_i(x_n) is shape (B, N, d, K), for each i => dimension 2 is i
+        #    We want to broadcast U_agg (B,K) to multiply each s_i(x_n) in dimension K
+        #    Then sum over K => scalar per (i,x_n).
+        # We'll do it vectorized:
+        #   out_i(x_n) = sum_k s_i(x_n,k) * U_agg(k)
+        # dimensionally => (B, N, d, K) * (B, K) -> (B, N, d)
+        # We'll first expand U_agg to (B, 1, 1, K):
+        U_agg_expand = U_agg.view(B, 1, 1, self.K)  # shape (B,1,1,K)
+        y = torch.sum(s * U_agg_expand, dim=-1)  # sum over K => shape (B, N, d)
+
+        # Permute y to match (B, d, N) if needed
+        y = y.permute(0, 2, 1)  # => (B, d, N)
+        # That is our integral operator result.
+
+        return y
 
     def forward(self, v, s, u):
         """
@@ -108,7 +176,7 @@ class LowRankKernelModel(nn.Module):
         n_layers=2,
         n_kernel_layers=4,
         grid_range=1.0,
-        dx=None
+        # dx=None
     ):
         """
         d: dimension of the vector function v
@@ -117,7 +185,7 @@ class LowRankKernelModel(nn.Module):
         hidden_dim, n_layers: MLP architecture details
         n_kernel_layers: how many times we apply the integral operator
         grid_range: maximum x for domain [0, grid_range]
-        dx: if None, we compute dx=grid_range/N on the fly
+        # dx: if None, we compute dx=grid_range/N on the fly
         """
         super().__init__()
 
@@ -185,7 +253,7 @@ class LowRankKernelModel(nn.Module):
         # For each kernel layer:
         for layer in self.kernel_layers:
             # 1) Compute s, u from MLPs
-            # s_mlp,u_mlp produce (B*N, d*K), so we reshape 
+            # s_mlp, u_mlp produce (B*N, d*K), so we reshape 
             z_reshaped = z.view(B*N, -1)    # (B*N, in_dim)
             s_out = self.s_mlp(z_reshaped)  # (B*N, d*K)
             u_out = self.u_mlp(z_reshaped)  # (B*N, d*K)
@@ -198,9 +266,9 @@ class LowRankKernelModel(nn.Module):
             #    y = v + integral_part
             #    If you want a "residual" style update, do v = v + layer(...)
             #    or if you want only integral output, do v = layer(...)
-            integral_part = layer(v, s_out, u_out)
+            v = layer(v, s_out, u_out)
             # Let’s do a residual update (typical in many operator networks):
-            v = v + integral_part
+            # v = v + integral_part
 
         # v is now (B, d, N).  Project each point from d -> 1 dimension
         v = v.permute(0, 2, 1)  # (B, N, d)

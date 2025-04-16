@@ -42,7 +42,7 @@ class MLP(nn.Module):
         self.mu.requires_grad = True
         # Standard deviation
         self.sigma = torch.nn.Parameter(torch.tensor(1.))
-        self.sigma.requires_grad = True
+        
 
     def forward(self, x):
         "Feedforward, nonlinearity is sinusoid"
