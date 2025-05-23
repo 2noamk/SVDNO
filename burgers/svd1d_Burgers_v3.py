@@ -42,29 +42,24 @@ class MLP(nn.Module):
         self.mu.requires_grad = True
         # Standard deviation
         self.sigma = torch.nn.Parameter(torch.tensor(1.))
-        self.sigma.requires_grad = True
+        
 
     def forward(self, x):
         "Feedforward, nonlinearity is sinusoid"
-        """x = batch=20, 43, 43, 3"""
         # input layer + nonlinearity
         ax = x[...,1]
-        """x = 20, 43, 43"""
         # print(x)
         x = self.in_layer(x)
-        """x = 20, 43, 43, lift"""
         # hidden layers + nonlinearity
         for layer in self.hidden:
             x = torch.sin(2 * np.pi * layer(x))
         # output layer
         output_linear = self.out_layer(x)
-        """x = 20, 43, 43, num_eig"""
         # We tack on a Gaussian in the a(x) direction to ensure
         # that the integral over the domain converges
-        ax_tens = torch.einsum('...j,...ji->...ji', ax, torch.ones_like(output_linear))
-        """ax_tens = 20, 43, 43, num_eig"""
+        ax_tens = torch.einsum('...j,...ji->...ji',ax,torch.ones_like(output_linear))
         output = output_linear * torch.exp( - torch.square((ax_tens-self.mu)/self.sigma))
-        """output = 20, 43, 43, num_eig"""
+
         return output, torch.abs(self.sigma), self.mu
 
 """The kernel operator class, maps v_{t} to v_{t+1}."""
@@ -87,85 +82,72 @@ class kernel_operator(nn.Module):
 
     def forward(self, v_t, phi, psi, domain):
         "Feedforward, nonlinearity is ReLU"
-        """ 
-            v_t = batch, lift_dim, 43, 43
-            phi = batch, num_eig, 43, 43
-            psi = batch, num_eig, 43, 43 
-            domain = batch_size, x_grid_size=43, y_grid_size=43
-        """
-        ## First calculate q vector
-        # construct integrand
-        q_integrand         = torch.einsum('nlxy,njxy->nljxy', phi, v_t).to(device)
-        """ q_integrand = batch, num_eig, lift_dim, 43, 43 """
-        # do x integral
-        x_dom               = domain[0,:,0].to(device)
-        x_integrand         = torch.einsum('x, nljxy->nljxy', x_dom, torch.ones_like(q_integrand))
-        """ x_integrand = batch, num_eig, lift_dim, grid_x=43, grid_y=43 """
-        integral_x          = torch.trapz(q_integrand, x_integrand,     dim=3)
-        """ x_integrand = batch, num_eig, lift_dim, grid_y=43 """
-        # do y integral
-        y_dom               = domain[0,0,:].to(device) # how do i know if 0 or 1 in dim 1?
-        y_integrand         = torch.einsum('y,nljy->nljy', y_dom, torch.ones_like(integral_x))
-        """ y_integrand = batch, num_eig, lift_dim, grid_y=43 """
-        q                   = torch.trapz(integral_x, y_integrand,      dim=3)
-        """ q = batch, num_eig, lift_dim """
-
+        ## First calculate inner product of v_t and phi
+        # construct integrand-tensor  
+        # v_t = (batch_size = b, lifting_dim = d, grid_size = n), 
+        # phi = (batch_size = b, num_eigenfunc = l, grid_size = n)
+        # integrand = (batch_size = b, lifting_dim = d, num_eigenfunc = l, grid_size = n)
+        # multiply for fixed b, n: v_t[b,:,n] with dim d, phi[b,:,n] with dim l, 
+        # outer pro
+        # duct: v_t[b,:,n]* phi[b,:,n] - has dim: d*l
+        integrand = torch.einsum('bdn,bln->bdln', v_t, phi)
+        
+        # construct domain-of-integration tensor
+        # torch.ones_like(integrand) - a matrix of ones with integrand dimention
+        # domain = (batch_size = b, grid_size = n)
+        # The value from domain[b, n] is replicated along the d and l dimensions, 
+        # so every element in the slice integration_domain[b, :, :, n] equals domain[b, n].
+        integration_domain = torch.einsum('bn,bdln->bdln', domain, torch.ones_like(integrand))
+        
+        # integral[latent_dimension_idx, eigenfunction_idx]
+        # performs integration using the trapezoidal rule along the grid dim, dim 3, n, (start at dim 0).
+        # integral = (batch_size = b, lifting_dim = d, num_eigenfunc = l)
+        integral = torch.trapz(integrand, integration_domain, dim=3)
+        
         ## Now calculate the kernel via mercer
         #  transform with mercer parameters
-        mercer_kernel   = torch.einsum('nlxy,lij,nlj->nixy', psi, self.mp, q)
-        """ mercer_kernel = batch, lift_dim, 43, 43 """
+        mercer_kernel = torch.einsum('lid,bln,bdl->bin', self.mp, psi, integral)
+        # mercer_kernel = batch_size = b, lifting_dim = d, i, grid_size = n
+        
         # Do final non-linearity to find full kernel operation
-        output = F.relu(self.w_lin((v_t + mercer_kernel).permute(0,2,3,1))).permute(0,3,1,2)
-        """ output = batch, lift_dim, 43, 43 """
+        output = F.relu((self.w_lin(v_t.permute(0,2,1))).permute(0,2,1) + mercer_kernel)
+
         return output
 
 class gramm_matrix(nn.Module):
-    def __init__(self, in_channel, num_eigenfunc, H, N_H):
+    def __init__(self,in_channel, num_eigenfunc, H, N_H):
         """
         Returns the Gramm matrix
         """
         super(gramm_matrix, self).__init__()
 
         self.MNO_MLP = MLP(in_channel, num_eigenfunc, H, N_H)
-    
-    def forward(self, mesh_res, ax_res, n_sigma, sigma, mu):
-    #     "Feed-forward. No non-linearities or learning parameters here"
+
+    def forward(self, x_res, ax_res, n_sigma, sigma, mu):
+        "Feed-forward. No non-linearities or learning parameters here"
         # construct domain
-        x_dom   = torch.linspace(0, 1, steps=mesh_res).to(device)
-        y_dom   = torch.linspace(0, 1, steps=mesh_res).to(device)
+        x_dom   = torch.linspace(0, 1, steps=x_res).to(device)
         ax_dom  = torch.linspace(mu - n_sigma*sigma, mu + n_sigma*sigma, steps=n_sigma*ax_res).to(device)
-        """x_dom = mesh_res, y_don = mesh_res, ax_dom = n_sigma*ax_res (vectors)"""        
-        grid_x, grid_y, grid_ax = torch.meshgrid(x_dom, y_dom, ax_dom)
-        grid_full       = torch.stack((grid_x, grid_y, grid_ax), dim=-1)
-        """
-            grid_x = mesh_res, mesh_res, n_sigma*ax_res, grid_y = mesh_res, mesh_res, n_sigma*ax_res, 
-            grid_ax = mesh_res, mesh_res, n_sigma*ax_res, grid_full = mesh_res, mesh_res, n_sigma*ax_res, 3
-        """        
+        grid_x, grid_ax = torch.meshgrid(x_dom, ax_dom, indexing='ij')
+        grid_full       = torch.stack((grid_x, grid_ax), dim=-1)
         # construct eigenfunctions
         eigs, _, _      = self.MNO_MLP(grid_full)
-        """ eigs = mesh_res, mesh_res, n_sigma*ax_res, num_eigs """
-        eigs_product    = torch.einsum('xyal, xyam->xyalm', eigs, eigs)
-        """ eigs = mesh_res, mesh_res, n_sigma*ax_res, num_eigs, num_eigs """
-        # construct domain and do first integral over x
-        x_int          = torch.einsum('x, xyalm->xyalm', x_dom, torch.ones_like(eigs_product))
-        integral_x     = torch.trapz(eigs_product, x_int, dim=0)
-        """ integral_x = mesh_res, n_sigma*ax_res, num_eigs, num_eigs """
-        # second integral over y
-        y_int          = torch.einsum('y, yalm->yalm', y_dom, torch.ones_like(integral_x))
-        integral_xy    = torch.trapz(integral_x, y_int, dim=0)
-        """ integral_xy = n_sigma*ax_res, num_eigs, num_eigs """
-        # third integral over t
-        # t_int          = torch.einsum('t,talm->talm', t_dom, torch.ones_like(integral_xy))
-        # integral_xyt   = torch.trapz(integral_xy, t_int, dim=0)
-        # calculate final integral over a(x)
-        a_int          = torch.einsum('a,alm->alm', ax_dom, torch.ones_like(integral_xy))
-        gramm_matrix   = torch.trapz(integral_xy, a_int, dim=0)
-        """ gramm_matrix = num_eigs, num_eigs """
+        print(f"in gramm: {eigs.shape}")
+        eigs_product    = torch.einsum('xal,xam->xalm', eigs, eigs)
+        # construct domain
+        ax_int          = torch.einsum('a,xalm->xalm', ax_dom, torch.ones_like(eigs_product))
+        # calculate the first integral
+        integral_ax     = torch.trapz(eigs_product, ax_int, dim=1)
+        # second integral
+        x_int           = torch.einsum('x,xlm->xlm', x_dom, torch.ones_like(integral_ax))
+        # calculate second integral
+        gramm_matrix    = torch.trapz(integral_ax, x_int, dim=0)
+
         return gramm_matrix
 
 """The full model"""
 class MNO_Net_Gramm(nn.Module):
-    def __init__(self, in_channel, num_eigenfunc, H, N_H, lifting_dim, grid_range=1, kernel_layers=4):
+    def __init__(self, in_channel, num_eigenfunc, H, N_H, lifting_dim, grid_range, kernel_layers=4):
         super(MNO_Net_Gramm, self).__init__()
         """
         The total network. We've hardcoded 4 kernel layers here
@@ -184,73 +166,68 @@ class MNO_Net_Gramm(nn.Module):
         self.MNO_GRM = gramm_matrix(in_channel, num_eigenfunc, H, N_H)
 
         # The input lift
-        self.lift = nn.Linear(3, lifting_dim) # input channel is 2: (x, y, a(x,y))
+        self.lift  = nn.Linear(2, lifting_dim) # input channel is 2: (x, a(x))
 
         # The output projection
         self.fc1 = nn.Linear(lifting_dim, 2*lifting_dim)
         self.fc2 = nn.Linear(2*lifting_dim, 1)
 
-    # def forward(self, a, x_res=100, ax_res=100, n_sigma=2):
-    def forward(self, a, mesh_res=20, ax_res=20, n_sigma=2):
-        """ x = batch_size, 43, 43 """
+    def forward(self, a, x_res=100, ax_res=100, n_sigma=2):
+        # a = (batch_size, grid_size, 1)
         grid = self.get_grid(a.shape, a.device)
-        """ grid = batch_size, 43, 43, 2 """
         z = torch.cat((a, grid), dim=-1)
-        """ z = batch_size, 43, 43, 3 """
+        # z = (batch_size, grid_size, 2)
         
         domain = z[...,0]
-        """ domain = batch_size, x_grid_size=43, y_grid_size=43"""
-        v = torch.einsum('...kij->...jki', self.lift(z))
-        """ v = batch_size, lifting_dim, 43, 43 """
-      
-    
+        # domain = (batch_size, grid_size)
+        
+        # lift input to construct v
+        v = torch.einsum('...ij->...ji', self.lift(z))
+        # v = batch_size, lifting_dim, grid_size
+        
         # constructing the eigenfunctions
         phi_t, sigma_phi, mu_phi  = (self.MNO_MLP_phi(z))
-        """ phi_t = batch_size, 43, 43, num_eigenfunc """
+        print(f"in mno: {phi_t.shape}")
+        # phi_t = batch_size, grid_size, num_eigenfunc
+        phi = torch.einsum('...ij->...ji', phi_t)
+        # phi = batch_size, num_eigenfunc, grid_size
         
-        phi = torch.einsum('...kij->...jki', phi_t)
-        """ phi_t = batch_size, num_eigenfunc, 43, 43 """
         
         # constructing the eigenfunctions
         psi_t, sigma_psi, mu_psi  = (self.MNO_MLP_psi(z))
-        """ psi_t = batch_size, 43, 43, num_eigenfunc """
-        psi = torch.einsum('...kij->...jki', psi_t)
-        """ psi_t = batch_size, num_eigenfunc, 43, 43 """
+        # psi_t = batch_size, grid_size, num_eigenfunc
+        psi = torch.einsum('...ij->...ji', psi_t)
+        # psi = batch_size, num_eigenfunc, grid_size
         
         # construct the gramm matrix
-        gramm_phi = self.MNO_GRM(mesh_res, ax_res, n_sigma, sigma_phi.item(), mu_phi.item())
+        gramm_phi = self.MNO_GRM(x_res, ax_res, n_sigma, sigma_phi.item(), mu_phi.item())
         # gramm = num_eigenfunc, num_eigenfunc
         
         # construct the gramm matrix
-        gramm_psi = self.MNO_GRM(mesh_res, ax_res, n_sigma, sigma_psi.item(), mu_psi.item())
+        gramm_psi = self.MNO_GRM(x_res, ax_res, n_sigma, sigma_psi.item(), mu_psi.item())
         # gramm = num_eigenfunc, num_eigenfunc
         
         for _ in range(self.kernel_layers):
-            v = self.MNO_KO(v, phi, psi, domain=domain)
-        """ v = batch_size, lifting_dim, 43, 43 """
+            v = self.MNO_KO(v, phi, psi, domain)
+
         # permute for final projections
-        v = v.permute(0,2,3,1)
+        v = v.permute(0,2,1)
         # final projecting function
         v = self.fc1(v)
-        """ v = batch_size, 43, 43, lifting_dim """
         v = F.softplus(v)
-        """ v = batch_size, 43, 43, 2*lifting_dim """
         output = self.fc2(v)
-        """ output = batch_size, 43, 43, 1"""
-        return output, gramm_phi, gramm_psi
-    
 
-    def get_grid(self, shape, device): 
-        # The grid of the solution
-        batchsize, size_x, size_y = shape[0], shape[1], shape[2]
-        gridx = torch.tensor(np.linspace(0, 3, size_x), dtype=torch.float)
-        gridx = gridx.reshape(1, size_x, 1, 1).repeat([batchsize, 1, size_y, 1])
-        gridy = torch.tensor(np.linspace(0, 3, size_y), dtype=torch.float)
-        gridy = gridy.reshape(1, 1, size_y, 1).repeat([batchsize, size_x, 1, 1])
-        return torch.cat((gridx, gridy), dim=-1).to(device)
+        return output, gramm_phi, gramm_psi
+
+    def get_grid(self, shape, device):
+            # The grid of the solution
+            batchsize, size_x = shape[0], shape[1]
+            gridx = torch.tensor(np.linspace(0, self.grid_range, size_x), dtype=torch.float)
+            gridx = gridx.reshape(1, size_x, 1).repeat([batchsize, 1, 1])
+            return gridx.to(device)
 
 """ Read data """
-def read_burgers_data(data_path, ntrain, ntest, sub, batch_size):
+def read_data(data_path, ntrain, ntest, sub, batch_size):
     dataloader = MatReader(data_path)
     x_data = dataloader.read_field('a')[:,::sub] # x_data = [2048, grid_size]
     y_data = dataloader.read_field('u')[:,::sub]
@@ -277,50 +254,8 @@ def read_burgers_data(data_path, ntrain, ntest, sub, batch_size):
                                             batch_size=batch_size, shuffle=False)
     return x_test, y_test, train_loader, test_loader
 
-def read_AC_data(data_path, ntrain, ntest, r, s, batch_size):
-    reader = MatReader(data_path)
-    x_train = reader.read_field('coeff')[:ntrain,::r,::r][:,:s,:s]
-    """
-        reader.read_field('coeff') = 1500, 129, 129
-        reader.read_field('coeff')[:ntrain,::r,::r] = ntrain=1400, 43, 43
-        reader.read_field('coeff')[:ntrain,::r,::r][:,:s,:s] = 1400, 43, 43
-        x_train = 1400, 43, 43
-    """
-    y_train = reader.read_field('sol')[:ntrain,::r,::r][:,:s,:s]
-    """
-        reader.read_field('sol') = 1500, 129, 129
-        reader.read_field('sol')[:ntrain,::r,::r] = 1400, 43, 43
-        y_train = reader.read_field('sol')[:ntrain,::r,::r][:,:s,:s] = 1400, 43, 43
-    
-    """
-    x_test = reader.read_field('coeff')[-ntest:,::r,::r][:,:s,:s]
-    y_test = reader.read_field('sol')[-ntest:,::r,::r][:,:s,:s]
-    """
-        x_test = 100, 43, 43
-        y_test = 100, 43, 43
-    """
-    x_normalizer = UnitGaussianNormalizer(x_train)
-    x_train = x_normalizer.encode(x_train)
-    x_test = x_normalizer.encode(x_test)
-
-    y_normalizer = UnitGaussianNormalizer(y_train)
-    y_train = y_normalizer.encode(y_train)
-
-    x_train = x_train.reshape(ntrain,s,s,1)
-    x_test = x_test.reshape(ntest,s,s,1)
-    """ 
-        x_train = 1400, 43, 43, 1
-        x_test = 100, 43, 43, 1
-    """
-    train_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_train, y_train), batch_size=batch_size, shuffle=True)
-    test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test), batch_size=batch_size, shuffle=False)
-    return x_test, y_test, train_loader, test_loader, y_normalizer
-        
-
-def train_and_test(model, x_test, y_test, train_loader, test_loader, 
-                   ntrain, ntest, epochs, batch_size,
-                   learning_rate, step_size, gamma, s,
-                   y_normalizer,
+def train_and_test(model, x_test, y_test, train_loader, test_loader, ntrain, ntest, epochs, batch_size,
+                   learning_rate, step_size, gamma, 
                    plot=False, save_model=False):
     
     """ Training and testing """
@@ -331,7 +266,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
     scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma, verbose=False)
 
     myloss = LpLoss(size_average=False)
-    y_normalizer.cuda()
+    
     train_loss = torch.zeros(epochs)
     test_loss = torch.zeros(epochs)
     for ep in range(epochs):
@@ -342,17 +277,10 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
         train_orn = 0
         for x, y in train_loader:
             x, y = x.to(device), y.to(device)
-            """
-            x = batch, 43, 43, 1, y = batch, 43, 43
-            """
+
             optimizer.zero_grad()
             out, gramm_phi, gramm_psi = model(x)
-            out = out.reshape(batch_size, s, s)
-            """ out = batch, 43, 43 """
-            
-            out = y_normalizer.decode(out)
-            y = y_normalizer.decode(y)
-        
+
             mse = F.mse_loss(out.view(batch_size, -1), y.view(batch_size, -1))
             l2 = myloss(out.view(batch_size, -1), y.view(batch_size, -1))
             # l2.backward() # l2 relative loss
@@ -491,70 +419,63 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
     return test_e, test_orn
 
 """ Model configurations """
-data_path = '/home/noam.koren/multiTS/PDE/data/Allen_cahn_2d_128_128_T10.mat'
-ntrain = 1400
+data_path = '/home/noam.koren/multiTS/PDE/data/burgers_data_R10.mat'
+ntrain = 1000
 ntest = 100
 
 batch_size = 20
 learning_rate = 0.001
 
 epochs = 500
-step_size = 25   # weight-decay step size
-gamma = 0.75      # weight-decay rate
+step_size = 100   # weight-decay step size
+gamma = 0.5      # weight-decay rate
 
-num_eigenfunc = 5       
+num_eigenfunc = 4       
 H = 32           # hidden layer dimensionality
 N_H = 2          # number of hidden layers
 lifting_dim = 32 # the latent dimensionality
 
+sub = 2**3       # subsampling rate
+grid_size = 2**13 // sub # total grid size divided by the subsampling rate
 grid_range = 1
-in_channel = 3   # (a(x), x) for this case
-
-r = 3
-h = int(((129 - 1)/r) + 1)
-s = h
+in_channel = 2   # (a(x), x) for this case
 
 iterations = epochs*(ntrain//batch_size)
 
-x_test, y_test, train_loader, test_loader, y_normalizer = read_AC_data(
-    data_path, ntrain, ntest, r, s, batch_size)
+x_test, y_test, train_loader, test_loader = read_data(data_path, ntrain, ntest, sub, batch_size)
 # for learning_rate in [0.001, 0.01, 0.0001]:
-for num_eigenfunc in range(2, 3):
-    for H in [16, 32, 64, 128, 256]:
-        for N_H in range(2, 8):
-            for lifting_dim in [16, 32, 64, 128, 256]:
-                model = MNO_Net_Gramm(
-                    in_channel=in_channel,
-                    num_eigenfunc=num_eigenfunc, 
-                    H=H, 
-                    N_H=N_H, 
-                    lifting_dim=lifting_dim,
-                    grid_range=grid_range,
-                    ).to(device)
-                    
-                test_e, test_orn = train_and_test(
-                    model=model, 
-                    x_test=x_test,
-                    y_test=y_test,
-                    train_loader=train_loader,
-                    test_loader=test_loader, 
-                    ntrain=ntrain, 
-                    ntest=ntest, 
-                    epochs=epochs,
-                    batch_size=batch_size,
-                    learning_rate=learning_rate,
-                    step_size=step_size, 
-                    gamma=gamma, 
-                    s=s,
-                    y_normalizer=y_normalizer,
-                    )
+# for num_eigenfunc in range(5,6):
+#     for H in [32, 64, 128, 256]:
+#         for N_H in range(2, 8):
+#             for lifting_dim in [32, 64, 128, 256]:
+model = MNO_Net_Gramm(
+    in_channel=in_channel,
+    num_eigenfunc=num_eigenfunc, 
+    H=H, 
+    N_H=N_H, 
+    lifting_dim=lifting_dim,
+    grid_range=grid_range,
+    ).to(device)
+    
+test_e, test_orn = train_and_test(
+    model=model, 
+    x_test=x_test,
+    y_test=y_test,
+    train_loader=train_loader,
+    test_loader=test_loader, 
+    ntrain=ntrain, 
+    ntest=ntest, 
+    epochs=epochs,
+    batch_size=batch_size,
+    learning_rate=learning_rate,
+    step_size=step_size, 
+    gamma=gamma, 
+    )
 
-                with open("/home/noam.koren/multiTS/PDE/neural_operator/Mercer-Neural-Operator-master/ac_results.txt", "a") as log_file:
-                    log_file.write(
-                        f"SVD Parameters: \
-                        num_eigenfunc={num_eigenfunc}, H={H}, N_H={N_H}, lifting_dim={lifting_dim}, learning_rate={learning_rate}\n\
-                        Mean Error: {100*torch.mean(test_e).numpy()}, \
-                        ORN Error: {100*torch.mean(test_orn).numpy()}\n")
-                    log_file.flush()
-
-                torch.cuda.empty_cache()
+with open("/home/noam.koren/multiTS/PDE/neural_operator/Mercer-Neural-Operator-master/training_mno_new_log.txt", "a") as log_file:
+    log_file.write(
+        f"SVD Parameters: \
+        num_eigenfunc={num_eigenfunc}, H={H}, N_H={N_H}, lifting_dim={lifting_dim}, learning_rate={learning_rate}\n\
+        Mean Error: {100*torch.mean(test_e).numpy()}, \
+        ORN Error: {100*torch.mean(test_orn).numpy()}\n")
+    log_file.flush()
