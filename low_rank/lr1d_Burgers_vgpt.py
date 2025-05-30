@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 from torch.nn.parameter import Parameter
 from timeit import default_timer
 
-from utils import *
+from neural_operator.svd_op.results.utils import *
 
 torch.manual_seed(0)
 np.random.seed(0)

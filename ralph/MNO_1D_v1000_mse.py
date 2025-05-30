@@ -26,7 +26,7 @@ from    jupyterplot         import  ProgressPlot
 import sys
 
 
-from utils import LpLoss
+from neural_operator.svd_op.results.utils import LpLoss
 
 
 args = sys.argv  # a list of the arguments provided (str)

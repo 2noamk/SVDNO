@@ -4,7 +4,7 @@ import torch.nn.functional as F
 import matplotlib.pyplot as plt
 import numpy as np
 
-from utils import *
+from neural_operator.svd_op.results.utils import *
 from timeit import default_timer
 
 torch.manual_seed(0)

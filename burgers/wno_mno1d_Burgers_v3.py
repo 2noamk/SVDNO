@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 from torch.nn.parameter import Parameter
 from timeit import default_timer
 
-from utils import *
+from neural_operator.svd_op.results.utils import *
 import sys
 
 sys.path.append("/home/noam.koren/multiTS/PDE/Wavelet-Neural-Operator-for-pdes/")

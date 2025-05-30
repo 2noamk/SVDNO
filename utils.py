@@ -1,5 +1,3 @@
-""" Load required packages """
-
 import torch
 import numpy as np
 import scipy.io
@@ -10,14 +8,11 @@ import operator
 from functools import reduce
 from functools import partial
 
-
-""" Utility functions for --loading data, 
-                          --data normalization, 
-                          --data standerdization, and 
-
-The base codes are taken from the repo: https://github.com/zongyi-li/fourier_neural_operator
-"""
-
+#################################################
+#
+# Utilities
+#
+#################################################
 
 # reading data
 class MatReader(object):
@@ -58,6 +53,10 @@ class MatReader(object):
 
         if self.to_torch:
             x = torch.from_numpy(x)
+
+            if self.to_cuda:
+                x = x.cuda()
+
         return x
 
     def set_cuda(self, to_cuda):
@@ -106,10 +105,32 @@ class UnitGaussianNormalizer(object):
     def cpu(self):
         self.mean = self.mean.cpu()
         self.std = self.std.cpu()
-        
-    def to(self, device):
-        self.mean = self.mean.to(device)
-        self.std = self.std.to(device)
+
+# normalization, Gaussian
+class GaussianNormalizer(object):
+    def __init__(self, x, eps=0.00001):
+        super(GaussianNormalizer, self).__init__()
+
+        self.mean = torch.mean(x)
+        self.std = torch.std(x)
+        self.eps = eps
+
+    def encode(self, x):
+        x = (x - self.mean) / (self.std + self.eps)
+        return x
+
+    def decode(self, x, sample_idx=None):
+        x = (x * (self.std + self.eps)) + self.mean
+        return x
+
+    def cuda(self):
+        self.mean = self.mean.cuda()
+        self.std = self.std.cuda()
+
+    def cpu(self):
+        self.mean = self.mean.cpu()
+        self.std = self.std.cpu()
+
 
 # normalization, scaling by range
 class RangeNormalizer(object):
@@ -134,12 +155,8 @@ class RangeNormalizer(object):
         x = (x - self.b)/self.a
         x = x.view(s)
         return x
-    
-    def to(self, device):
-        self.mean = self.mean.to(device)
-        self.std = self.std.to(device)
 
-# loss function with rel/abs Lp loss
+#loss function with rel/abs Lp loss
 class LpLoss(object):
     def __init__(self, d=2, p=2, size_average=True, reduction=True):
         super(LpLoss, self).__init__()
@@ -185,10 +202,39 @@ class LpLoss(object):
     def __call__(self, x, y):
         return self.rel(x, y)
 
+# A simple feedforward neural network
+class DenseNet(torch.nn.Module):
+    def __init__(self, layers, nonlinearity, out_nonlinearity=None, normalize=False):
+        super(DenseNet, self).__init__()
+
+        self.n_layers = len(layers) - 1
+
+        assert self.n_layers >= 1
+
+        self.layers = nn.ModuleList()
+
+        for j in range(self.n_layers):
+            self.layers.append(nn.Linear(layers[j], layers[j+1]))
+
+            if j != self.n_layers - 1:
+                if normalize:
+                    self.layers.append(nn.BatchNorm1d(layers[j+1]))
+
+                self.layers.append(nonlinearity())
+
+        if out_nonlinearity is not None:
+            self.layers.append(out_nonlinearity())
+
+    def forward(self, x):
+        for _, l in enumerate(self.layers):
+            x = l(x)
+
+        return x
+
+
 # print the number of parameters
 def count_params(model):
     c = 0
     for p in list(model.parameters()):
-        c += reduce(operator.mul, 
-                    list(p.size()+(2,) if p.is_complex() else p.size()))
+        c += reduce(operator.mul, list(p.size()))
     return c

@@ -1,0 +1,59 @@
+Mercer on burgers.mat
+Parameters: Scheduler=cosine D_out=2, H=16, N_H=5, D_lift=64, learning_rate=0.001
+Epoch 0, Time: 6.41s, Train MSE: 437881.844213, Train L2: 1055.927972, Test L2: 699.438613, ORN loss: 0.002718
+Epoch 200, Time: 2.41s, Train MSE: 0.003893, Train L2: 0.366573, Test L2: 0.416829, ORN loss: 0.000036
+Epoch 300, Time: 2.38s, Train MSE: 0.003324, Train L2: 0.340659, Test L2: 0.399936, ORN loss: 0.000037
+Epoch 200, Time: 9.43s, Train MSE: 0.001165, Train L2: 0.210571, Test L2: 0.232781, ORN loss: 0.000051
+Epoch 400, Time: 2.38s, Train MSE: 0.003088, Train L2: 0.328261, Test L2: 0.389622, ORN loss: 0.000036
+Epoch 100, Time: 6.40s, Train MSE: 0.029948, Train L2: 1.002850, Test L2: 1.080536, ORN loss: 0.000271
+Epoch 499, Time: 2.38s, Train MSE: 0.003003, Train L2: 0.324438, Test L2: 0.388557, ORN loss: 0.000076
+Mercer on burgers.mat
+Parameters: Scheduler=StepLR D_out=2, H=8, N_H=1, D_lift=64, learning_rate=0.001
+Epoch 0, Time: 10.51s, Train MSE: 10572.622930, Train L2: 123.680915, Test L2: 3.280928, ORN loss: 0.102837
+Epoch 200, Time: 6.41s, Train MSE: 0.029821, Train L2: 1.000583, Test L2: 1.001940, ORN loss: 0.000009
+Epoch 300, Time: 9.41s, Train MSE: 0.000746, Train L2: 0.170423, Test L2: 0.212148, ORN loss: 0.000050
+Epoch 100, Time: 10.47s, Train MSE: 0.009579, Train L2: 0.551092, Test L2: 0.579162, ORN loss: 0.000033
+Epoch 300, Time: 6.39s, Train MSE: 0.012767, Train L2: 0.638815, Test L2: 0.646763, ORN loss: 0.000002
+Epoch 400, Time: 9.43s, Train MSE: 0.000537, Train L2: 0.146234, Test L2: 0.199027, ORN loss: 0.000045 ************
+Epoch 400, Time: 6.39s, Train MSE: 0.003814, Train L2: 0.366834, Test L2: 0.402261, ORN loss: 0.000008
+Epoch 200, Time: 10.48s, Train MSE: 0.004240, Train L2: 0.378614, Test L2: 0.426131, ORN loss: 0.000035
+Epoch 499, Time: 6.39s, Train MSE: 0.001700, Train L2: 0.251530, Test L2: 0.298173, ORN loss: 0.000008
+Mercer on burgers.mat
+Parameters: Scheduler=cosine D_out=2, H=32, N_H=2, D_lift=8, learning_rate=0.001
+Epoch 0, Time: 0.46s, Train MSE: 7.131593, Train L2: 3.107183, Test L2: 0.992038, ORN loss: 0.007410
+Epoch 100, Time: 0.48s, Train MSE: 0.008550, Train L2: 0.534332, Test L2: 0.553281, ORN loss: 0.003800
+Epoch 499, Time: 9.40s, Train MSE: 0.000508, Train L2: 0.142260, Test L2: 0.199987, ORN loss: 0.000047 ************
+Parameters: Scheduler=StepLR D_out=3, H=16, N_H=4, D_lift=32, learning_rate=0.001
+Epoch 0, Time: 3.45s, Train MSE: 304357.545897, Train L2: 774.765949, Test L2: 52.459961, ORN loss: 0.024719
+Epoch 300, Time: 13.54s, Train MSE: 0.002630, Train L2: 0.303367, Test L2: 0.376459, ORN loss: 0.001413
+Epoch 400, Time: 13.54s, Train MSE: 0.032899, Train L2: 1.050116, Test L2: 1.088058, ORN loss: 0.000021
+Epoch 100, Time: 3.42s, Train MSE: 0.030142, Train L2: 1.004688, Test L2: 1.036780, ORN loss: 0.000567
+Epoch 200, Time: 3.44s, Train MSE: 0.029170, Train L2: 0.988358, Test L2: 1.011955, ORN loss: 0.000025
+Epoch 300, Time: 3.44s, Train MSE: 0.013786, Train L2: 0.666627, Test L2: 0.687294, ORN loss: 0.000031
+Epoch 400, Time: 3.42s, Train MSE: 0.009935, Train L2: 0.563000, Test L2: 0.583669, ORN loss: 0.000031
+Epoch 499, Time: 13.57s, Train MSE: 0.026983, Train L2: 0.950345, Test L2: 0.984803, ORN loss: 0.000296
+Epoch 400, Time: 13.52s, Train MSE: 0.001302, Train L2: 0.211656, Test L2: 0.227271, ORN loss: 0.014975
+Mercer on burgers.mat
+Parameters: Scheduler=StepLR D_out=4, H=64, N_H=5, D_lift=8, learning_rate=0.001
+Epoch 0, Time: 0.53s, Train MSE: 159824.863607, Train L2: 693.261183, Test L2: 56.119536, ORN loss: 0.111898
+Epoch 100, Time: 0.54s, Train MSE: 0.029707, Train L2: 0.997545, Test L2: 1.023718, ORN loss: 0.000086
+Epoch 200, Time: 0.54s, Train MSE: 0.029775, Train L2: 0.998850, Test L2: 1.000829, ORN loss: 0.000750
+Epoch 300, Time: 0.54s, Train MSE: 0.029788, Train L2: 0.999149, Test L2: 1.000210, ORN loss: 0.000589
+Epoch 400, Time: 0.53s, Train MSE: 0.029676, Train L2: 0.997607, Test L2: 0.997466, ORN loss: 0.000044
+Epoch 499, Time: 0.53s, Train MSE: 0.013933, Train L2: 0.672244, Test L2: 0.679437, ORN loss: 0.000029
+Mercer on burgers.mat
+Parameters: Scheduler=StepLR D_out=3, H=16, N_H=4, D_lift=64, learning_rate=0.001
+Mercer on burgers.mat
+Parameters: Scheduler=StepLR D_out=4, H=64, N_H=5, D_lift=16, learning_rate=0.001
+Epoch 0, Time: 1.06s, Train MSE: 5996789.578574, Train L2: 3681.793209, Test L2: 419.458271, ORN loss: 0.124798
+Epoch 0, Time: 14.96s, Train MSE: 108377110.114219, Train L2: 18949.916873, Test L2: 1857.926484, ORN loss: 0.042273
+Epoch 100, Time: 1.09s, Train MSE: 0.030361, Train L2: 1.012677, Test L2: 1.060248, ORN loss: 0.000142
+Epoch 200, Time: 1.09s, Train MSE: 0.029650, Train L2: 0.996923, Test L2: 1.020795, ORN loss: 0.000034
+Epoch 300, Time: 1.09s, Train MSE: 0.029844, Train L2: 1.000190, Test L2: 1.018534, ORN loss: 0.000016
+Epoch 400, Time: 1.09s, Train MSE: 0.029629, Train L2: 0.995435, Test L2: 1.014458, ORN loss: 0.000016
+Epoch 499, Time: 1.09s, Train MSE: 0.029564, Train L2: 0.993987, Test L2: 1.005510, ORN loss: 0.000737
+Mercer on burgers.mat
+Parameters: Scheduler=StepLR D_out=4, H=64, N_H=5, D_lift=32, learning_rate=0.001
+Epoch 0, Time: 3.45s, Train MSE: 8431536.843037, Train L2: 4300.916772, Test L2: 871.805303, ORN loss: 0.007365
+Epoch 100, Time: 3.47s, Train MSE: 0.030465, Train L2: 1.012494, Test L2: 1.052455, ORN loss: 0.000059
+Epoch 499, Time: 13.51s, Train MSE: 0.001023, Train L2: 0.185541, Test L2: 0.196827, ORN loss: 0.000034 **************

@@ -1,0 +1,330 @@
+import os
+import sys
+import time
+import torch
+import scipy.io
+import numpy as np
+import pandas as pd
+import torch.nn.functional as F
+import matplotlib.pyplot as plt
+
+from timeit import default_timer
+
+sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
+from utils import LpLoss
+
+def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, loss_type, 
+                  test_e, test_orn, random_seed, max_retries=500, wait_seconds=2, last_test_loss= 0, 
+                  last_test_orn=0,):
+    excel_path = f"/home/noam.koren/multiTS/PDE/neural_operator/svd_op/results/{data_name}_svd_log.xlsx"
+
+    log_data = {
+        "num_eigenfunc": [num_eigenfunc],
+        "H": [H],
+        "N_H": [N_H],
+        "lifting_dim": [lifting_dim],
+        "learning_rate": [learning_rate],
+        "loss_type": [loss_type],
+        "Mean Error (%)": [100 * torch.mean(test_e).item()],
+        "ORN Error (%)": [100 * torch.mean(test_orn).item()],
+        "random_seed": [random_seed],
+        "last_test_loss": [last_test_loss], 
+        "last_test_orn": [last_test_orn],
+    }
+
+    df_new = pd.DataFrame(log_data)
+
+    if os.path.exists(excel_path):
+        df_existing = pd.read_excel(excel_path)
+        df_combined = pd.concat([df_existing, df_new], ignore_index=True)
+    else:
+        df_combined = df_new
+
+    for attempt in range(max_retries):
+        try:
+            df_combined.to_excel(excel_path, index=False)
+            print(f"Saved to {excel_path}")
+            break
+        except PermissionError:
+            if attempt < max_retries - 1:
+                print(f"Excel file is in use. Retrying in {wait_seconds} seconds... ({attempt+1}/{max_retries})")
+                time.sleep(wait_seconds)
+            else:
+                print(f"Failed to save to {excel_path} after {max_retries} retries.")
+
+def train_and_test(model, x_test, y_test, train_loader, test_loader, 
+                   ntrain, ntest, epochs, batch_size,
+                   learning_rate, step_size, gamma, grid_size,
+                   loss_type='l2', y_normalizer = None,
+                   plot=False, save_model=False, device='cuda'):
+    
+
+        
+    """ Training and testing """
+    # optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-6)    
+    # scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=iterations)
+    
+    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma, verbose=False)
+
+    myloss = LpLoss(size_average=False)
+
+
+    if y_normalizer != None: y_normalizer.cuda()
+
+    train_loss = torch.zeros(epochs)
+    test_loss = torch.zeros(epochs)
+
+    for ep in range(epochs):
+        model.train()
+        t1 = default_timer()
+        train_mse = 0
+        train_l2 = 0
+        train_orn = 0
+
+        for x, y in train_loader:
+            x, y = x.to(device), y.to(device)
+            """ x = batch, grid_size, 1, y = batch, grid_size """
+            optimizer.zero_grad()
+            out, gramm_phi, gramm_psi = model(x)
+            if isinstance(grid_size, int):
+                out = out.reshape(batch_size, grid_size)
+            else:
+                out = out.reshape(batch_size, *grid_size)
+            """ out = batch, grid_size, gramm_phi, gramm_psi = batch_size, num_eig, num_eig """
+              
+            if y_normalizer != None: out = y_normalizer.decode(out)
+            if y_normalizer != None: y = y_normalizer.decode(y)
+        
+            mse = F.mse_loss(out.view(batch_size, -1), y.view(batch_size, -1))
+            l2 = myloss(out.view(batch_size, -1), y.view(batch_size, -1))
+
+            uni = torch.eye(gramm_phi.size()[1]).to(device)
+            # gramm_phi = batch, num_eig, num_eig
+            orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
+            orn_psi = torch.mean(((gramm_psi.to(device) - uni).flatten())**2)
+            orn_s = orn_phi + orn_psi
+            
+            if loss_type == 'l2':
+                l2_orn = l2 + orn_s
+                l2_orn.backward()
+            elif loss_type == 'mse':
+                mse_orn = mse + orn_s
+                mse_orn.backward()
+
+            optimizer.step()
+            train_mse += mse.item()
+            train_l2 += l2.item()
+            train_orn += orn_s.item()
+         
+         
+        scheduler.step() # !!!  
+        
+        model.eval()
+        test_l2 = 0.0
+        test_orn = 0.0
+        
+        with torch.no_grad():
+            for x, y in test_loader:
+                x, y = x.to(device), y.to(device)
+
+                out, gramm_phi, gramm_psi = model(x)
+                tl2 = myloss(out.view(batch_size, -1), y.view(batch_size, -1)).item()
+                test_l2 += tl2
+                uni = torch.eye(gramm_phi.size()[1]).to(device)
+                orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
+                orn_psi = torch.mean(((gramm_psi.to(device) - uni).flatten())**2)
+                orn_s = orn_phi + orn_psi
+                test_orn += orn_s.item()
+    
+        
+        train_mse /= len(train_loader)
+        train_l2 /= ntrain
+        train_orn /= ntrain
+        test_l2 /= ntest
+        test_orn /= ntest
+        
+        train_loss[ep] = train_l2
+        test_loss[ep] = test_l2
+
+        t2 = default_timer()
+        print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-orn-{:0.4f}, Train-L2-{:0.4f}, Test-orn-{:0.4f}, Test-L2-{:0.4f}'
+            .format(ep, t2-t1, train_mse, train_orn, train_l2, test_orn, test_l2))
+        last_test_loss = test_l2
+        last_test_orn = test_orn
+
+
+    """ Prediction """
+    pred = []
+    test_e = []
+    test_mse = []
+    test_orn = []
+    batch_size = 1
+    test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test), batch_size=1, shuffle=False)
+    with torch.no_grad():
+        
+        index = 0
+        for x, y in test_loader:
+            test_l2 = 0 
+            x, y = x.to(device), y.to(device)
+
+            out, gramm_phi, gramm_psi = model(x)
+            test_l2 = myloss(out.view(batch_size, -1), y.view(batch_size, -1)).item()
+            mse = torch.mean(torch.square(out.view(batch_size, -1) -y.view(batch_size, -1)))
+
+            
+            uni = torch.eye(gramm_phi.size()[1]).to(device)
+            orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
+            orn_psi = torch.mean(((gramm_psi.to(device) - uni).flatten())**2)
+            orn_s = orn_phi + orn_psi
+            
+            test_orn.append(orn_s)
+
+            test_e.append(test_l2)
+            test_mse.append( mse )
+            pred.append(out)
+            print("Batch-{}, Test-loss-{:0.6f}, Test-orn-{:0.6f}".format(index, test_l2, test_orn[-1]))
+            index += 1
+   
+
+    
+    pred = torch.cat((pred))
+    test_e = torch.tensor((test_e)) 
+    test_orn = torch.tensor((test_orn))  
+    test_mse = torch.tensor((test_mse))
+
+    
+    mean_test_e = 100 * torch.mean(test_e)
+    mean_test_orn = torch.mean(test_orn)
+    mean_test_mse = 100*torch.mean(test_mse)
+
+    print('Mean Error:', mean_test_e.numpy())
+    print('Orn Error:', mean_test_orn.numpy())
+    print('MSE Error:', mean_test_mse.numpy())
+
+
+
+    """ Plotting """  
+    if plot:
+        plt.rcParams['font.size'] = 14
+        plt.rcParams['mathtext.fontset'] = 'dejavuserif'
+
+        colormap = plt.cm.jet  
+        colors = [colormap(i) for i in np.linspace(0, 1, 5)]
+        figure7 = plt.figure(figsize=(10, 5), dpi=300)
+        index = 0
+        for i in range(y_test.shape[0]):
+            if i % 20 == 1:
+                plt.plot(y_test[i, :].cpu().numpy(), color=colors[index], label='Actual')
+                plt.plot(pred[i, :].cpu().numpy(), '--', color=colors[index], label='Prediction')
+                index += 1
+
+        plt.legend(ncol=5, loc=3, borderaxespad=0.1, columnspacing=0.75, handletextpad=0.25)
+        plt.grid(True, alpha=0.35)
+        plt.ylim([-1, 1])
+        plt.margins(0)
+        plt.xlabel('Space ($x$)')
+        plt.ylabel('$u$($x$)')
+        plt.title('Mean Error: {:0.4f}%'.format(100 * torch.mean(test_e).numpy()), fontweight='bold')
+
+        # Save the figure instead of displaying it
+        plt.savefig("/home/noam.koren/multiTS/PDE/neural_operator/Mercer-Neural-Operator-master/plots/burgers/plot.png", dpi=300, bbox_inches='tight')
+
+        # Optionally, close the figure to free up memory
+        plt.close(figure7)
+
+
+    """
+    For saving the trained model and prediction data
+    """
+    if save_model:
+        torch.save(model, 'home/noam.koren/multiTS/PDE/neural_operator/Mercer-Neural-Operator-master/models/burgers_v2p1')
+        scipy.io.savemat(
+            'home/noam.koren/multiTS/PDE/neural_operator/Mercer-Neural-Operator-master/results/mno_results_burgers_v2p1.mat', 
+            mdict={'x_test':x_test.cpu().numpy(),
+                'y_test':y_test.cpu().numpy(),
+                'pred':pred.cpu().numpy(),  
+                'test_e':test_e.cpu().numpy()}
+            )
+
+
+    return mean_test_e, mean_test_orn, last_test_loss, last_test_orn
+
+def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
+                ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
+                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, device='cuda',
+                loss_type='l2', random_seed=0):
+    model = model_class(
+        in_channel=in_channel,
+        num_eigenfunc=num_eigenfunc, 
+        H=H, 
+        N_H=N_H, 
+        lifting_dim=lifting_dim,
+        grid_range=grid_range,
+        grid_size=grid_size,
+        device=device
+        ).to(device)
+        
+    test_e, test_orn, last_test_loss, last_test_orn = train_and_test(
+        model=model, 
+        x_test=x_test,
+        y_test=y_test,
+        train_loader=train_loader,
+        test_loader=test_loader, 
+        ntrain=ntrain, 
+        ntest=ntest, 
+        epochs=epochs,
+        batch_size=batch_size,
+        learning_rate=learning_rate,
+        step_size=step_size, 
+        gamma=gamma, 
+        loss_type=loss_type,
+        grid_size=grid_size,
+        device=device,
+        )
+
+    save_to_excel(
+        data_name=data_name, 
+        num_eigenfunc=num_eigenfunc, 
+        H=H, 
+        N_H=N_H, 
+        lifting_dim=lifting_dim, 
+        learning_rate=learning_rate, 
+        loss_type=loss_type, 
+        test_e=test_e, 
+        test_orn=test_orn,
+        random_seed=random_seed,
+        last_test_loss=last_test_loss, 
+        last_test_orn=last_test_orn
+        )
+
+
+    torch.cuda.empty_cache()
+    
+    return  
+
+def grid_search_tune_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
+                   ntrain, ntest, epochs, batch_size,
+                   learning_rate, step_size, gamma, grid_size, in_channel, grid_range, device='cuda',
+                   loss_type='l2', y_normalizer = None,
+                   plot=False, save_model=False, random_seed=0):
+    """
+    Fine-tune the model with the given parameters.
+    """
+    for learning_rate in [0.001, 0.01, 0.0001]:
+        for loss_type in ['l2']:
+            for num_eigenfunc in range(6, 10):
+                for H in [32, 64, 128, 256]:
+                    for N_H in range(2, 8):
+                        for lifting_dim in [32, 64, 128, 256]:
+                            build_and_train_model(
+                                data_name=data_name, 
+                                model_class=model_class, 
+                                x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader, 
+                                ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
+                                epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size, 
+                                gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
+                                loss_type=loss_type, random_seed=random_seed)
+                        return 
+
+
