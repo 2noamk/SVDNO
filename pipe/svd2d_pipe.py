@@ -6,6 +6,7 @@ from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_pipe_data
 from svd2d import MNO_Net_Gramm_2D
+import argparse
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -26,7 +27,7 @@ ntrain = 1000
 ntest = 200
 N = 1200
 
-batch_size = 20
+batch_size = 10
 learning_rate = 0.001
 
 epochs = 500
@@ -37,10 +38,22 @@ modes = 12
 width = 32
 
 
-num_eigenfunc = 5       
-H = 32           # hidden layer dimensionality
-N_H = 2          # number of hidden layers
-lifting_dim = 32 # the latent dimensionality
+# num_eigenfunc = 5       
+# H = 32           # hidden layer dimensionality
+# N_H = 2          # number of hidden layers
+# lifting_dim = 32 # the latent dimensionality
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--num_eigenfunc", type=int, default=3)
+parser.add_argument("--N_H", type=int, default=2)
+parser.add_argument("--H", type=int, default=5)
+parser.add_argument("--lifting_dim", type=int, default=5)
+args = parser.parse_args()
+
+num_eigenfunc = args.num_eigenfunc
+N_H = args.N_H
+H = args.H
+lifting_dim = args.lifting_dim
 
 r1 = 1
 r2 = 1
@@ -64,24 +77,53 @@ iterations = epochs*(ntrain//batch_size)
 x_test, y_test, train_loader, test_loader, test_loader2 = read_pipe_data(
     data_path, ntrain, ntest, r1, r2, s1, s2, N, batch_size)
     
-# build_and_train_model(
-#     data_name=data_name, model_class=model_class, 
-#     x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader,
-#     ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
-#     epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  
-#     gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
-#     loss_type=loss_type, random_seed=random_seed
-#     )
-grid_search_tune_model(
-            data_name=data_name,
-            model_class=model_class, 
-            x_test=x_test, y_test=y_test,
-            train_loader=train_loader, test_loader=test_loader, 
-            ntrain=ntrain, ntest=ntest,  
-            epochs=epochs, batch_size=batch_size, 
-            learning_rate=learning_rate, step_size=step_size, 
-            gamma=gamma, grid_size=grid_size, 
-            in_channel=in_channel, grid_range=grid_range, 
-            device=device, loss_type=loss_type, 
-            random_seed=random_seed
-            )
+build_and_train_model(
+    data_name=data_name, model_class=model_class, 
+    x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader,
+    ntrain=ntrain, ntest=ntest, 
+    num_eigenfunc=num_eigenfunc, 
+    H=H, N_H=N_H, 
+    lifting_dim=lifting_dim, 
+    epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  
+    gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
+    loss_type=loss_type, random_seed=random_seed
+    )
+
+
+# parser = argparse.ArgumentParser()
+# parser.add_argument("--num_eigenfunc_r1", type=int, default=3)
+# parser.add_argument("--num_eigenfunc_r2", type=int, default=10)
+# parser.add_argument("--N_H_r1", type=int, default=2)
+# parser.add_argument("--N_H_r2", type=int, default=8)
+# parser.add_argument("--H_r1", type=int, default=5)
+# parser.add_argument("--H_r2", type=int, default=9)
+# parser.add_argument("--lifting_dim_r1", type=int, default=5)
+# parser.add_argument("--lifting_dim_r2", type=int, default=9)
+# args = parser.parse_args()
+
+# num_eigenfunc_r1 = args.num_eigenfunc_r1
+# num_eigenfunc_r2 = args.num_eigenfunc_r2
+# N_H_r1 = args.N_H_r1
+# N_H_r2 = args.N_H_r2
+# H_r1 = args.H_r1
+# H_r2 = args.H_r2
+# lifting_dim_r1 = args.lifting_dim_r1
+# lifting_dim_r2 = args.lifting_dim_r2
+
+
+# grid_search_tune_model(
+#             data_name=data_name,
+#             model_class=model_class, 
+#             x_test=x_test, y_test=y_test,
+#             train_loader=train_loader, test_loader=test_loader, 
+#             ntrain=ntrain, ntest=ntest,  
+#             epochs=epochs, batch_size=batch_size, 
+#             learning_rate=learning_rate, step_size=step_size, 
+#             gamma=gamma, grid_size=grid_size, 
+#             in_channel=in_channel, grid_range=grid_range, 
+#             num_eigenfunc_r1=num_eigenfunc_r1, num_eigenfunc_r2=num_eigenfunc_r2, 
+#             N_H_r1=N_H_r1, N_H_r2=N_H_r2, 
+#             H_r1=H_r1, H_r2=H_r2, lifting_dim_r1=lifting_dim_r1, lifting_dim_r2=lifting_dim_r2,
+#             device=device, loss_type=loss_type, 
+#             random_seed=random_seed
+#             )

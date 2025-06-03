@@ -133,3 +133,19 @@ def read_pipe_data(data_path, ntrain, ntest, r1, r2, s1, s2, N, batch_size):
     return x_test, y_test, train_loader, test_loader, test_loader2
 
 
+def read_plasticity_data(data_path, ntrain, ntest, r1, r2, s1, s2, t, batch_size):
+    reader = MatReader(data_path)
+    x_train = reader.read_field('input')[:ntrain, ::r1][:, :s1].reshape(ntrain,s1,1,1,1).repeat(1,1,s2,t,1)
+    y_train = reader.read_field('output')[:ntrain, ::r1, ::r2][:, :s1, :s2]
+    reader.load_file(data_path)
+    x_test = reader.read_field('input')[-ntest:, ::r1][:, :s1].reshape(ntest,s1,1,1,1).repeat(1,1,s2,t,1)
+    y_test = reader.read_field('output')[-ntest:, ::r1, ::r2][:, :s1, :s2]
+    print(x_train.shape, y_train.shape)
+
+    train_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_train, y_train), batch_size=batch_size,
+                                            shuffle=True)
+    test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test), batch_size=batch_size,
+                                            shuffle=False)
+    return x_test, y_test, train_loader, test_loader
+
+    

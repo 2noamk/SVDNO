@@ -1,0 +1,23 @@
+#!/bin/bash
+
+for i in {3..10}; do
+  for l in {2..9}; do
+    for k_exp in {5..9}; do
+      for j_exp in {5..9}; do
+        logfile="/u/noamkoren/MNO/log_files/pipe${i}${l}${k}${j}.txt"
+        k=$((2 ** $k_exp))
+        j=$((2 ** $j_exp))
+        echo "Submitting job with num_eigenfunc=${i}, N_H=${l}, H=${k}, lifting_dim=${j}"
+
+        bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 \
+          -o "$logfile" \
+          python -u /u/noamkoren/MNO/pipe/svd2d_pipe.py \
+            --num_eigenfunc "$i" \
+            --N_H "$l" \
+            --H "$k" \
+            --lifting_dim "$j"
+      done
+    done
+  done
+done
+echo "All jobs submitted."

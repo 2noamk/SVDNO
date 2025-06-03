@@ -143,7 +143,7 @@ class kernel_operator(nn.Module):
 """The full model"""
 class MNO_Net_Gramm_2D(nn.Module):
     def __init__(self, in_channel, num_eigenfunc, H, N_H, lifting_dim, grid_range, grid_size, 
-                 kernel_layers=4, device='cuda'):
+                 kernel_layers=4, out_dim=0, device='cuda'):
         super(MNO_Net_Gramm_2D, self).__init__()
         """
         MNO network generalized to 2D input grids

@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 
 from timeit import default_timer
 
-sys.path.append('/u/noamkoren/MNO/')
+sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
 from utils import LpLoss
 
 def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, loss_type, 
@@ -54,7 +54,7 @@ def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, 
 
 def train_and_test(model, x_test, y_test, train_loader, test_loader, 
                    ntrain, ntest, epochs, batch_size,
-                   learning_rate, step_size, gamma, grid_size,
+                   learning_rate, step_size, gamma, grid_size, out_dim=0,
                    loss_type='l2', y_normalizer = None,
                    plot=False, save_model=False, device='cuda'):
     
@@ -87,11 +87,17 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
             """ x = batch, grid_size, 1, y = batch, grid_size """
             optimizer.zero_grad()
             out, gramm_phi, gramm_psi = model(x)
-            if isinstance(grid_size, int):
-                out = out.reshape(batch_size, grid_size)
+            if out_dim:
+                if isinstance(grid_size, int):
+                    out = out.reshape(batch_size, grid_size, out_dim)
+                else:
+                    out = out.reshape(batch_size, *grid_size, out_dim)
             else:
-                out = out.reshape(batch_size, *grid_size)
-            """ out = batch, grid_size, gramm_phi, gramm_psi = batch_size, num_eig, num_eig """
+                if isinstance(grid_size, int):
+                    out = out.reshape(batch_size, grid_size)
+                else:
+                    out = out.reshape(batch_size, *grid_size)
+            """ out = batch, grid_size, 'out_dim'   gramm_phi, gramm_psi = batch_size, num_eig, num_eig """
               
             if y_normalizer != None: out = y_normalizer.decode(out)
             if y_normalizer != None: y = y_normalizer.decode(y)
@@ -252,16 +258,17 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
 
 def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
                 ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
-                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, device='cuda',
+                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, out_dim=0, device='cuda',
                 loss_type='l2', random_seed=0):
     model = model_class(
         in_channel=in_channel,
         num_eigenfunc=num_eigenfunc, 
-        H=H, 
+        H=2**H, 
         N_H=N_H, 
         lifting_dim=lifting_dim,
         grid_range=grid_range,
         grid_size=grid_size,
+        out_dim=out_dim,
         device=device
         ).to(device)
         
@@ -278,6 +285,7 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         learning_rate=learning_rate,
         step_size=step_size, 
         gamma=gamma, 
+        out_dim=out_dim,
         loss_type=loss_type,
         grid_size=grid_size,
         device=device,
@@ -305,27 +313,31 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
 
 def grid_search_tune_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
                    ntrain, ntest, epochs, batch_size,
-                   learning_rate, step_size, gamma, grid_size, in_channel, grid_range, device='cuda',
-                   loss_type='l2', y_normalizer = None,
+                   learning_rate, step_size, gamma, grid_size, in_channel, grid_range, out_dim=0, device='cuda',
+                   loss_type='l2', y_normalizer=None, num_eigenfunc_r1=3, num_eigenfunc_r2=10, 
+                   N_H_r1=2, N_H_r2=8, H_r1=5, H_r2=9, lifting_dim_r1=5, lifting_dim_r2=9,
                    plot=False, save_model=False, random_seed=0):
     """
     Fine-tune the model with the given parameters.
     """
     # for learning_rate in [0.001, 0.01, 0.0001]:
     for loss_type in ['l2']:
-        for num_eigenfunc in range(9, 10):
-            print(f"Training with num_eigenfunc={num_eigenfunc}")
-            for H in [32, 64, 128, 256]:
-                for N_H in range(2, 8):
-                    for lifting_dim in [32, 64, 128, 256]:
+        for num_eigenfunc in range(num_eigenfunc_r1, num_eigenfunc_r2):
+            for H in range(H_r1, H_r2):
+                H = 2 ** H
+                for N_H in range(N_H_r1, N_H_r2):
+                    for lifting_dim in range(lifting_dim_r1, lifting_dim_r2):
+                        N_H = 2 ** N_H
                         build_and_train_model(
                             data_name=data_name, 
                             model_class=model_class, 
                             x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader, 
                             ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
                             epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size, 
-                            gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
+                            gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, out_dim=out_dim, device=device,
                             loss_type=loss_type, random_seed=random_seed)
                     return 
-
+"""
+bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/MNO/logpipe81.txt python -u /u/noamkoren/MNO/pipe/svd2d_pipe.py
+"""
 
