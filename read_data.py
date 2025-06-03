@@ -2,7 +2,7 @@ import numpy as np
 import torch
 
 import sys
-sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
+sys.path.append(f'/u/noamkoren/MNO/')
 from utils import MatReader, UnitGaussianNormalizer
 
 def read_AC_data(data_path, ntrain, ntest, r, s, batch_size):

@@ -8,7 +8,7 @@ from torch.nn.parameter import Parameter
 from timeit import default_timer
 
 import sys
-sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
+sys.path.append('/u/noamkoren/MNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_AC_data

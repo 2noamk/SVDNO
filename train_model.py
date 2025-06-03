@@ -10,13 +10,13 @@ import matplotlib.pyplot as plt
 
 from timeit import default_timer
 
-sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
+sys.path.append('/u/noamkoren/MNO/')
 from utils import LpLoss
 
 def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, loss_type, 
                   test_e, test_orn, random_seed, max_retries=500, wait_seconds=2, last_test_loss= 0, 
                   last_test_orn=0,):
-    excel_path = f"/home/noam.koren/multiTS/PDE/neural_operator/svd_op/results/{data_name}_svd_log.xlsx"
+    excel_path = f"/u/noamkoren/MNO/results/{data_name}_svd_log.xlsx"
 
     log_data = {
         "num_eigenfunc": [num_eigenfunc],
@@ -65,7 +65,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
     # scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=iterations)
     
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-4)
-    scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma, verbose=False)
+    scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma)
 
     myloss = LpLoss(size_average=False)
 
@@ -311,20 +311,21 @@ def grid_search_tune_model(data_name, model_class, x_test, y_test, train_loader,
     """
     Fine-tune the model with the given parameters.
     """
-    for learning_rate in [0.001, 0.01, 0.0001]:
-        for loss_type in ['l2']:
-            for num_eigenfunc in range(6, 10):
-                for H in [32, 64, 128, 256]:
-                    for N_H in range(2, 8):
-                        for lifting_dim in [32, 64, 128, 256]:
-                            build_and_train_model(
-                                data_name=data_name, 
-                                model_class=model_class, 
-                                x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader, 
-                                ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
-                                epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size, 
-                                gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
-                                loss_type=loss_type, random_seed=random_seed)
-                        return 
+    # for learning_rate in [0.001, 0.01, 0.0001]:
+    for loss_type in ['l2']:
+        for num_eigenfunc in range(9, 10):
+            print(f"Training with num_eigenfunc={num_eigenfunc}")
+            for H in [32, 64, 128, 256]:
+                for N_H in range(2, 8):
+                    for lifting_dim in [32, 64, 128, 256]:
+                        build_and_train_model(
+                            data_name=data_name, 
+                            model_class=model_class, 
+                            x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader, 
+                            ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
+                            epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size, 
+                            gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
+                            loss_type=loss_type, random_seed=random_seed)
+                    return 
 
 

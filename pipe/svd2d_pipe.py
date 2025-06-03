@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 import sys
-sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
+sys.path.append('/u/noamkoren/MNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_pipe_data
@@ -20,7 +20,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/home/noam.koren/multiTS/PDE/data/pipe/"
+data_path = "/u/noamkoren/MNO/data/pipe/"
 
 ntrain = 1000
 ntest = 200
@@ -29,7 +29,7 @@ N = 1200
 batch_size = 20
 learning_rate = 0.001
 
-epochs = 1
+epochs = 500
 step_size = 100
 gamma = 0.5
 
@@ -61,7 +61,8 @@ loss_type = 'l2'
 
 iterations = epochs*(ntrain//batch_size)
 
-x_test, y_test, train_loader, test_loader, test_loader2 = read_pipe_data(data_path, ntrain, ntest, r1, r2, s1, s2, N, batch_size)
+x_test, y_test, train_loader, test_loader, test_loader2 = read_pipe_data(
+    data_path, ntrain, ntest, r1, r2, s1, s2, N, batch_size)
     
 # build_and_train_model(
 #     data_name=data_name, model_class=model_class, 

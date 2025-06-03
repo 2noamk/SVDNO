@@ -10,7 +10,7 @@ from timeit import default_timer
 
 
 import sys
-sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
+sys.path.append('/u/noamkoren/MNO/')
 
 """The MLP class, returns the eigenfunctions"""
 class MLP(nn.Module):

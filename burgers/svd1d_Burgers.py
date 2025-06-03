@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 import sys
-sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
+sys.path.append('/u/noamkoren/MNO/')
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_burgers_data
 from svd1d import MNO_Net_Gramm
