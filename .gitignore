@@ -3,6 +3,7 @@
 
 /home/noam.koren/multiTS/PDE/neural_operator/MNO/models/
 /home/noam  .koren/multiTS/PDE/neural_operator/MNO/models_old/
+/u/noamkoren/MNO/baseline_models/
 
 *model
 *.png
@@ -10,3 +11,4 @@
 *.xlsx
 *.mat
 *.txt
+*.zip

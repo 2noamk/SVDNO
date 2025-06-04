@@ -26,7 +26,8 @@ data_path = "/u/noamkoren/MNO/data/plasticity/plas_N987_T20.mat"
 N = 987
 ntrain = 900
 ntest = 80
-batch_size = 10
+
+batch_size = 2
 learning_rate = 0.001
 
 epochs = 500
@@ -49,6 +50,11 @@ num_eigenfunc = args.num_eigenfunc
 N_H = args.N_H
 H = args.H
 lifting_dim = args.lifting_dim
+
+lifting_dim = int(lifting_dim)
+H = int(H)
+
+print(f"num_eigenfunc: {num_eigenfunc}, N_H: {N_H}, H: {H}, lifting_dim: {lifting_dim}")
  
 out_dim = 4
 s1 = 101

@@ -16,7 +16,6 @@ class MLP3D(nn.Module):
     def __init__(self, in_channel, lifting_dim, num_eigenfunc,
                  hidden_dim, n_hidden):
         super().__init__()
-
         self.in_layer  = nn.Linear(in_channel, hidden_dim)
         self.hidden = nn.ModuleList(
             [nn.Linear(hidden_dim, hidden_dim)

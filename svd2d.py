@@ -148,10 +148,18 @@ class MNO_Net_Gramm_2D(nn.Module):
         """
         MNO network generalized to 2D input grids
         """
+        self.device = device
+        
         self.grid_range = grid_range  # assume square domain [0, grid_range]^2
         self.n, self.m = grid_size if isinstance(grid_size, tuple) else (grid_size, grid_size)
-        self.full_x_grid = torch.linspace(0, grid_range, self.n).to(device)
-        self.full_y_grid = torch.linspace(0, grid_range, self.m).to(device)
+
+        self.full_x_grid = torch.linspace(0, grid_range, self.n)
+        self.full_y_grid = torch.linspace(0, grid_range, self.m)
+
+        if torch.cuda.is_available() and device == 'cuda':
+            self.full_x_grid = self.full_x_grid.to(device)
+            self.full_y_grid = self.full_y_grid.to(device)
+
 
         self.kernel_layers = kernel_layers
 
@@ -198,10 +206,13 @@ class MNO_Net_Gramm_2D(nn.Module):
         return output, gramm_phi, gramm_psi
 
     def get_grid(self, shape, device): 
-        # The grid of the solution
         batchsize, size_x, size_y = shape[0], shape[1], shape[2]
-        gridx = torch.tensor(np.linspace(0, 3, size_x), dtype=torch.float)
-        gridx = gridx.reshape(1, size_x, 1, 1).repeat([batchsize, 1, size_y, 1])
-        gridy = torch.tensor(np.linspace(0, 3, size_y), dtype=torch.float)
-        gridy = gridy.reshape(1, 1, size_y, 1).repeat([batchsize, size_x, 1, 1])
-        return torch.cat((gridx, gridy), dim=-1).to(device)
+        
+        gridx = torch.linspace(0, 3, size_x, dtype=torch.float32, device=device)
+        gridx = gridx.reshape(1, size_x, 1, 1).repeat(batchsize, 1, size_y, 1)
+
+        gridy = torch.linspace(0, 3, size_y, dtype=torch.float32, device=device)
+        gridy = gridy.reshape(1, 1, size_y, 1).repeat(batchsize, size_x, 1, 1)
+
+        grid = torch.cat((gridx, gridy), dim=-1)
+        return grid

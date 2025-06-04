@@ -101,9 +101,10 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
               
             if y_normalizer != None: out = y_normalizer.decode(out)
             if y_normalizer != None: y = y_normalizer.decode(y)
-        
-            mse = F.mse_loss(out.view(batch_size, -1), y.view(batch_size, -1))
-            l2 = myloss(out.view(batch_size, -1), y.view(batch_size, -1))
+
+            bs = out.shape[0]
+            mse = F.mse_loss(out.view(bs, -1), y.view(bs, -1))
+            l2 = myloss(out.view(bs, -1), y.view(bs, -1))
 
             uni = torch.eye(gramm_phi.size()[1]).to(device)
             # gramm_phi = batch, num_eig, num_eig
@@ -135,7 +136,9 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
                 x, y = x.to(device), y.to(device)
 
                 out, gramm_phi, gramm_psi = model(x)
-                tl2 = myloss(out.view(batch_size, -1), y.view(batch_size, -1)).item()
+                
+                bs = out.shape[0]
+                tl2 = myloss(out.view(bs, -1), y.view(bs, -1)).item()
                 test_l2 += tl2
                 uni = torch.eye(gramm_phi.size()[1]).to(device)
                 orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
@@ -175,8 +178,10 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
             x, y = x.to(device), y.to(device)
 
             out, gramm_phi, gramm_psi = model(x)
-            test_l2 = myloss(out.view(batch_size, -1), y.view(batch_size, -1)).item()
-            mse = torch.mean(torch.square(out.view(batch_size, -1) -y.view(batch_size, -1)))
+            
+            bs = out.shape[0]
+            test_l2 = myloss(out.view(bs, -1), y.view(bs, -1)).item()
+            mse = torch.mean(torch.square(out.view(bs, -1) -y.view(bs, -1)))
 
             
             uni = torch.eye(gramm_phi.size()[1]).to(device)
@@ -263,7 +268,7 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
     model = model_class(
         in_channel=in_channel,
         num_eigenfunc=num_eigenfunc, 
-        H=2**H, 
+        H=H, 
         N_H=N_H, 
         lifting_dim=lifting_dim,
         grid_range=grid_range,
