@@ -208,5 +208,33 @@ def read_darcy_data(data_path, ntrain, ntest, sub, h, batch_size=20):
                                             batch_size=batch_size, shuffle=True)
     test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test),
                                             batch_size=batch_size, shuffle=False)
-    return x_test, y_test, train_loader, test_loader
+    return x_test, y_test, train_loader, test_loader, y_normalizer
  
+ 
+ 
+def read_navier_stokes_data(data_path, ntrain, ntest, sub, h, T_in, T, batch_size):
+    reader = MatReader(data_path)
+    data = reader.read_field('u')
+    train_a = data[:ntrain,::sub,::sub,:T_in]
+    train_u = data[:ntrain,::sub,::sub,T_in:T+T_in]
+
+    test_a = data[-ntest:,::sub,::sub,:T_in]
+    test_u = data[-ntest:,::sub,::sub,T_in:T+T_in]
+
+    a_normalizer = UnitGaussianNormalizer(train_a)
+    train_a = a_normalizer.encode(train_a)
+    test_a = a_normalizer.encode(test_a)
+
+    y_normalizer = UnitGaussianNormalizer(train_u)
+    train_u = y_normalizer.encode(train_u)
+
+    train_a = train_a.reshape(ntrain,h,h,1,T_in).repeat([1,1,1,T,1])
+    test_a = test_a.reshape(ntest,h,h,1,T_in).repeat([1,1,1,T,1])
+
+    train_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(train_a, train_u),
+                                            batch_size=batch_size, shuffle=True)
+    test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(test_a, test_u),
+                                            batch_size=batch_size, shuffle=False)
+    
+    return test_a, test_u, train_loader, test_loader, y_normalizer
+  

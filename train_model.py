@@ -54,7 +54,7 @@ def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, 
 
 def train_and_test(model, x_test, y_test, train_loader, test_loader, 
                    ntrain, ntest, epochs, batch_size,
-                   learning_rate, step_size, gamma, grid_size, out_dim=0,
+                   learning_rate, step_size, gamma, grid_size, in_dim=1, out_dim=0,
                    loss_type='l2', y_normalizer = None,
                    plot=False, save_model=False, device='cuda'):
     
@@ -84,7 +84,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
 
         for x, y in train_loader:
             x, y = x.to(device), y.to(device)
-            """ x = batch, grid_size, 1, y = batch, grid_size """
+            """ x = batch, grid_size, 'in_dim', y = batch, grid_size, 'out_dim' """
             optimizer.zero_grad()
             out, gramm_phi, gramm_psi = model(x)
             if out_dim:
@@ -136,6 +136,8 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
                 x, y = x.to(device), y.to(device)
 
                 out, gramm_phi, gramm_psi = model(x)
+                    
+                if y_normalizer != None: out = y_normalizer.decode(out)
                 
                 bs = out.shape[0]
                 tl2 = myloss(out.view(bs, -1), y.view(bs, -1)).item()
@@ -178,6 +180,8 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
             x, y = x.to(device), y.to(device)
 
             out, gramm_phi, gramm_psi = model(x)
+            
+            if y_normalizer != None: out = y_normalizer.decode(out)            
             
             bs = out.shape[0]
             test_l2 = myloss(out.view(bs, -1), y.view(bs, -1)).item()
@@ -263,8 +267,8 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
 
 def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
                 ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
-                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, out_dim=0, device='cuda',
-                loss_type='l2', random_seed=0):
+                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, in_dim=1, out_dim=0, device='cuda',
+                loss_type='l2', y_normalizer=None, random_seed=0):
     model = model_class(
         in_channel=in_channel,
         num_eigenfunc=num_eigenfunc, 
@@ -290,8 +294,10 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         learning_rate=learning_rate,
         step_size=step_size, 
         gamma=gamma, 
+        in_dim=in_dim,
         out_dim=out_dim,
         loss_type=loss_type,
+        y_normalizer=y_normalizer,
         grid_size=grid_size,
         device=device,
         )
@@ -318,7 +324,7 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
 
 def grid_search_tune_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
                    ntrain, ntest, epochs, batch_size,
-                   learning_rate, step_size, gamma, grid_size, in_channel, grid_range, out_dim=0, device='cuda',
+                   learning_rate, step_size, gamma, grid_size, in_channel, grid_range, in_dim=1, out_dim=0, device='cuda',
                    loss_type='l2', y_normalizer=None, num_eigenfunc_r1=3, num_eigenfunc_r2=10, 
                    N_H_r1=2, N_H_r2=8, H_r1=5, H_r2=9, lifting_dim_r1=5, lifting_dim_r2=9,
                    plot=False, save_model=False, random_seed=0):
@@ -339,8 +345,8 @@ def grid_search_tune_model(data_name, model_class, x_test, y_test, train_loader,
                             x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader, 
                             ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
                             epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size, 
-                            gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, out_dim=out_dim, device=device,
-                            loss_type=loss_type, random_seed=random_seed)
+                            gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, in_dim=in_dim, out_dim=out_dim, device=device,
+                            loss_type=loss_type, y_normalizer=y_normalizer, random_seed=random_seed)
                     return 
 """
 bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/MNO/logpipe81.txt python -u /u/noamkoren/MNO/pipe/svd2d_pipe.py

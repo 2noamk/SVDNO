@@ -1,4 +1,5 @@
 import numpy as np
+import argparse
 import torch
 import sys
 sys.path.append('/u/noamkoren/MNO/')
@@ -6,7 +7,6 @@ from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_darcy_data
 from svd2d import MNO_Net_Gramm_2D
-import argparse
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -21,9 +21,8 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o //u/noamkoren/MNO/log_files/darcy.txt python /u/noamkoren/MNO/darcy/svd2d_darcy.py
-MNO/data/darcy/"
+data_path = "/u/noamkoren/MNO/data/darcy/"
+
 
 ntrain = 1000
 ntest = 100
@@ -31,12 +30,9 @@ ntest = 100
 batch_size = 5
 learning_rate = 0.001
 
-epochs = 1
+epochs = 500
 step_size = 100
 gamma = 0.5
-
-modes = 12
-width = 32
 
 # num_eigenfunc = 5       
 # H = 32           # hidden layer dimensionality
@@ -55,15 +51,17 @@ N_H = args.N_H
 H = args.H
 lifting_dim = args.lifting_dim
 
+
+grid_range = 1         # The grid boundary in x and y direction
+in_channel = 3   # (a(x, y), x, y) for this case
+
+
 sub = 5
 h = int(((421 - 1) / sub ) + 1) # total grid size divided by the subsampling rate
 
 grid_size_x = h
 grid_size_y = h 
 grid_size = grid_size_x, grid_size_y
-
-grid_range = 1         # The grid boundary in x and y direction
-in_channel = 3   # (a(x, y), x, y) for this case
 
 data_name='darcy'
 
@@ -73,7 +71,7 @@ loss_type = 'l2'
 
 iterations = epochs*(ntrain//batch_size)
 
-x_test, y_test, train_loader, test_loader, test_loader2 = read_darcy_data(
+x_test, y_test, train_loader, test_loader, y_normalizer = read_darcy_data(
     data_path, ntrain, ntest, sub, h, batch_size)
    
 build_and_train_model(
@@ -85,7 +83,7 @@ build_and_train_model(
     lifting_dim=lifting_dim, 
     epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  
     gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
-    loss_type=loss_type, random_seed=random_seed
+    loss_type=loss_type, y_normalizer=y_normalizer, random_seed=random_seed
     )
 
 
