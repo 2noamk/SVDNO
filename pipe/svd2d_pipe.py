@@ -1,11 +1,11 @@
 import numpy as np
 import torch
 import sys
-sys.path.append('/u/noamkoren/MNO/')
+sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_pipe_data
-from svd2d import MNO_Net_Gramm_2D
+from svd2d import SVD2d
 import argparse
 
 random_seed = 0
@@ -21,7 +21,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/MNO/data/pipe/"
+data_path = "/u/noamkoren/SiNO/data/pipe/"
 
 ntrain = 1000
 ntest = 200
@@ -68,7 +68,7 @@ grid_size_y = s2
 grid_size = grid_size_x, grid_size_y
 
 data_name='pipe'
-model_class=MNO_Net_Gramm_2D
+model_class=SVD2d
 
 loss_type = 'l2'
 

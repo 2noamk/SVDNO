@@ -1,11 +1,11 @@
 import numpy as np
 import torch
 import sys
-sys.path.append('/u/noamkoren/MNO/')
+sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_navier_stokes_data
-from svd3d import MNO_Net_Gramm_3D
+from svd3d import SVD3d
 import argparse
 
 
@@ -22,7 +22,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/MNO/data/navierstokes/ns_V1e-3_N5000_T50.mat"
+data_path = "/u/noamkoren/SiNO/data/navierstokes/ns_V1e-3_N5000_T50.mat"
 ntrain = 1000
 ntest = 100
 
@@ -31,8 +31,8 @@ batch_size = 5
 learning_rate = 0.001
 
 epochs = 500
-step_size = 100
-gamma = 0.5
+step_size = 50   # weight-decay step size
+gamma = 0.5      # weight-decay rate
 
 # num_eigenfunc = 5       
 # H = 32           # hidden layer dimensionality
@@ -74,7 +74,7 @@ in_dim = 10
 out_dim = 1
 
 data_name='navier_stokes'
-model_class=MNO_Net_Gramm_3D
+model_class=SVD3d
 
 loss_type = 'l2'
 

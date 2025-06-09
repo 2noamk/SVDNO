@@ -14,9 +14,9 @@ sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
 from utils import LpLoss
 
 def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, loss_type, 
-                  test_e, test_orn, random_seed, max_retries=500, wait_seconds=2, last_test_loss= 0, 
-                  last_test_orn=0,):
-    excel_path = f"/u/noamkoren/MNO/results/{data_name}_svd_log.xlsx"
+                  test_e, test_orn, random_seed, max_retries=500, wait_seconds=2, last_test_loss=0, 
+                  last_test_orn=0, gamma=0, step_size=0):
+    excel_path = f"/u/noamkoren/SiNO/results/{data_name}_svd_log.xlsx"
 
     log_data = {
         "num_eigenfunc": [num_eigenfunc],
@@ -30,6 +30,8 @@ def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, 
         "random_seed": [random_seed],
         "last_test_loss": [last_test_loss], 
         "last_test_orn": [last_test_orn],
+        "gamma": [gamma], 
+        "step_size": [step_size],
     }
 
     df_new = pd.DataFrame(log_data)
@@ -97,6 +99,10 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
                     out = out.reshape(batch_size, grid_size)
                 else:
                     out = out.reshape(batch_size, *grid_size)
+            if out_dim == 1:
+                print(out.shape, y.shape)
+                out = out.squeeze(-1)    
+                print(out.shape, y.shape)  
             """ out = batch, grid_size, 'out_dim'   gramm_phi, gramm_psi = batch_size, num_eig, num_eig """
               
             if y_normalizer != None: out = y_normalizer.decode(out)
@@ -136,7 +142,20 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
                 x, y = x.to(device), y.to(device)
 
                 out, gramm_phi, gramm_psi = model(x)
-                    
+                if out_dim:
+                    if isinstance(grid_size, int):
+                        out = out.reshape(batch_size, grid_size, out_dim)
+                    else:
+                        out = out.reshape(batch_size, *grid_size, out_dim)
+                else:
+                    if isinstance(grid_size, int):
+                        out = out.reshape(batch_size, grid_size)
+                    else:
+                        out = out.reshape(batch_size, *grid_size)
+                if out_dim == 1:
+                    print(out.shape, y.shape)
+                    out = out.squeeze(-1)    
+                    print(out.shape, y.shape)     
                 if y_normalizer != None: out = y_normalizer.decode(out)
                 
                 bs = out.shape[0]
@@ -180,6 +199,18 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
             x, y = x.to(device), y.to(device)
 
             out, gramm_phi, gramm_psi = model(x)
+            if out_dim:
+                if isinstance(grid_size, int):
+                    out = out.reshape(batch_size, grid_size, out_dim)
+                else:
+                    out = out.reshape(batch_size, *grid_size, out_dim)
+            else:
+                if isinstance(grid_size, int):
+                    out = out.reshape(batch_size, grid_size)
+                else:
+                    out = out.reshape(batch_size, *grid_size)
+            if out_dim == 1:
+                out = out.squeeze(-1)    
             
             if y_normalizer != None: out = y_normalizer.decode(out)            
             
@@ -314,7 +345,9 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         test_orn=test_orn,
         random_seed=random_seed,
         last_test_loss=last_test_loss, 
-        last_test_orn=last_test_orn
+        last_test_orn=last_test_orn,
+        step_size=step_size, 
+        gamma=gamma, 
         )
 
 
@@ -349,6 +382,6 @@ def grid_search_tune_model(data_name, model_class, x_test, y_test, train_loader,
                             loss_type=loss_type, y_normalizer=y_normalizer, random_seed=random_seed)
                     return 
 """
-bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/MNO/logpipe81.txt python -u /u/noamkoren/MNO/pipe/svd2d_pipe.py
+bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/logns.txt python -u /u/noamkoren/SiNO/navier_stokes/svd3d_navier_stokes.py
 """
 

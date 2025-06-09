@@ -1,10 +1,10 @@
 import numpy as np
 import torch
 import sys
-sys.path.append('/u/noamkoren/MNO/')
+sys.path.append('/u/noamkoren/SiNO/')
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_burgers_data
-from svd1d import MNO_Net_Gramm
+from svd1d import SVD1d
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -40,7 +40,7 @@ grid_size = 2**13 // sub # total grid size divided by the subsampling rate
 grid_range = 1
 in_channel = 2   # (a(x), x) for this case
 
-model_class = MNO_Net_Gramm
+model_class = SVD1d
 
 loss_type = 'l2'
 iterations = epochs*(ntrain//batch_size)
@@ -59,7 +59,7 @@ build_and_train_model(
 
 # grid_search_tune_model(
 #             data_name=data_name,
-#             model_class=MNO_Net_Gramm, 
+#             model_class=SVD1d, 
 #             x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader, 
 #             ntrain=ntrain, ntest=ntest,  
 #             epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size, 

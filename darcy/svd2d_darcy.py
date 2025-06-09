@@ -2,11 +2,11 @@ import numpy as np
 import argparse
 import torch
 import sys
-sys.path.append('/u/noamkoren/MNO/')
+sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_darcy_data
-from svd2d import MNO_Net_Gramm_2D
+from svd2d import SVD2d
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -21,7 +21,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/MNO/data/darcy/"
+data_path = "/u/noamkoren/SiNO/data/darcy/"
 
 
 ntrain = 1000
@@ -40,7 +40,7 @@ gamma = 0.5
 # lifting_dim = 32 # the latent dimensionality
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--num_eigenfunc", type=int, default=3)
+parser.add_argument("--num_eigenfunc", type=int, default=5)
 parser.add_argument("--N_H", type=int, default=2)
 parser.add_argument("--H", type=int, default=5)
 parser.add_argument("--lifting_dim", type=int, default=5)
@@ -65,7 +65,7 @@ grid_size = grid_size_x, grid_size_y
 
 data_name='darcy'
 
-model_class=MNO_Net_Gramm_2D
+model_class=SVD2d
 
 loss_type = 'l2'
 

@@ -2,11 +2,11 @@ import numpy as np
 import argparse
 import torch
 import sys
-sys.path.append('/u/noamkoren/MNO/')
+sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_AC_data
-from svd2d import MNO_Net_Gramm_2D
+from svd2d import SVD2d
 
 
 random_seed = 0
@@ -22,7 +22,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = '/home/noam.koren/multiTS/PDE/data/ac/Allen_cahn_2d_128_128_T10.mat'
+data_path = '/u/noamkoren/SiNO/data/allen_cahn/Allen_cahn_2d_128_128_T10.mat'
 ntrain = 1400
 ntest = 100
 
@@ -39,6 +39,8 @@ gamma = 0.75      # weight-decay rate
 # lifting_dim = 32 # the latent dimensionality
 
 parser = argparse.ArgumentParser()
+parser.add_argument("--step_size", type=int, default=25)
+parser.add_argument("--gamma", type=int, default=0.75)
 parser.add_argument("--num_eigenfunc", type=int, default=3)
 parser.add_argument("--N_H", type=int, default=2)
 parser.add_argument("--H", type=int, default=5)
@@ -61,7 +63,7 @@ grid_size_y = s
 grid_size = grid_size_x, grid_size_y
 
 data_name='allen_cahn'
-model_class=MNO_Net_Gramm_2D
+model_class=SVD2d
 
 loss_type = 'l2'
 iterations = epochs*(ntrain//batch_size)

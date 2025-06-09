@@ -1,11 +1,11 @@
 import numpy as np
 import torch
 import sys
-sys.path.append('/u/noamkoren/MNO/')
+sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_plasticity_data
-from svd3d import MNO_Net_Gramm_3D
+from svd3d import SVD3d
 import argparse
 
 
@@ -22,7 +22,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/MNO/data/plasticity/plas_N987_T20.mat"
+data_path = "/u/noamkoren/SiNO/data/plasticity/plas_N987_T20.mat"
 N = 987
 ntrain = 900
 ntest = 80
@@ -75,7 +75,7 @@ grid_size_y = s2
 grid_size = grid_size_x, grid_size_y, t
 
 data_name='plasticity'
-model_class=MNO_Net_Gramm_3D
+model_class=SVD3d
 
 loss_type = 'l2'
 

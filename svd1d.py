@@ -10,10 +10,10 @@ from timeit import default_timer
 
 
 import sys
-sys.path.append('/u/noamkoren/MNO/')
+sys.path.append('/u/noamkoren/SiNO/')
 
 """The MLP class, returns the eigenfunctions"""
-class MLP(nn.Module):
+class MLP1D(nn.Module):
     def __init__(self, in_channel, lifting_dim, num_eigenfunc, H, N_H):
         """
         The MLP generating the eigenfunctions. Has several hyperparameters:
@@ -22,7 +22,7 @@ class MLP(nn.Module):
         H       - hidden layer dimensionality
         N_H     - number of hidden layers
         """
-        super(MLP, self).__init__()
+        super(MLP1D, self).__init__()
 
         # input layer
         self.in_layer = nn.Linear(in_channel,H)
@@ -92,7 +92,7 @@ class MLP1(nn.Module):
         N_H           - number of TCN layers
         kernel_size   - kernel size for convolutions
         """
-        super(MLP, self).__init__()
+        super(MLP1D, self).__init__()
 
         self.in_layer = nn.Conv1d(in_channel, H, kernel_size=1)  # pointwise conv
 
@@ -138,7 +138,7 @@ class MLP1(nn.Module):
 
         return singular_functions, torch.abs(self.sigma), self.mu
 
-def compute_gram_matrix(phi, x_grid):
+def compute_gram_matrix_1d(phi, x_grid):
     """
     phi: Tensor of shape (b, d, l, n)
     x_grid: Tensor of shape (n,) — fixed integration grid
@@ -157,7 +157,7 @@ def compute_gram_matrix(phi, x_grid):
     return gram_matrix
 
 """The kernel operator class, maps v_{t} to v_{t+1}"""
-class kernel_operator(nn.Module):
+class KernelOperator1D(nn.Module):
     def __init__(self, lifting_dim, num_eigenfunc):
         """
         The kernel operator. Maps v_{t} to v_{t+1}.
@@ -165,7 +165,7 @@ class kernel_operator(nn.Module):
         lifting_dim  - the latent dimensionality
         num_eigenfunc   - the number of eigenfunctions
         """
-        super(kernel_operator, self).__init__()
+        super(KernelOperator1D, self).__init__()
 
         # linear transform
         self.w_lin = nn.Linear(lifting_dim, lifting_dim)
@@ -210,28 +210,22 @@ class kernel_operator(nn.Module):
         return output
 
 """The full model"""
-class MNO_Net_Gramm(nn.Module):
+class SVD1d(nn.Module):
     def __init__(self, in_channel, num_eigenfunc, H, N_H, lifting_dim, grid_range, grid_size, 
                  kernel_layers=4, out_dim=0, device='cuda'):
-        super(MNO_Net_Gramm, self).__init__()
+        super(SVD1d, self).__init__()
 
         self.grid_range = grid_range 
         self.full_x_grid = torch.linspace(0, grid_range, grid_size).to(device)
+      
+        # Φ, Ψ generators
+        self.mlp_phi = MLP1D(in_channel, lifting_dim, num_eigenfunc, H, N_H)
+        self.mlp_psi = MLP1D(in_channel, lifting_dim, num_eigenfunc, H, N_H)
 
+        self.kernel  = KernelOperator1D(lifting_dim, num_eigenfunc)
         self.kernel_layers = kernel_layers
         
-        # The MLP
-        self.MNO_MLP_phi = MLP(in_channel, lifting_dim, num_eigenfunc, H, N_H)
-        self.MNO_MLP_psi = MLP(in_channel, lifting_dim, num_eigenfunc, H, N_H)
-        
-
-        # The kernel operator
-        self.MNO_KO  = kernel_operator(lifting_dim, num_eigenfunc)
-
-        # The input lift
         self.lift  = nn.Linear(2, lifting_dim) # input channel is 2: (x, a(x))
-
-        # The output projection
         self.fc1 = nn.Linear(lifting_dim, 2*lifting_dim)
         self.fc2 = nn.Linear(2*lifting_dim, 1)
 
@@ -250,32 +244,28 @@ class MNO_Net_Gramm(nn.Module):
         # v = (batch_size = b, lifting_dim = d, grid_size = n)
         
         # constructing the eigenfunctions
-        phi_t, sigma_phi, mu_phi  = (self.MNO_MLP_phi(z)) 
+        phi_t, sigma_phi, mu_phi  = (self.mlp_phi(z)) 
         # phi_t = batch_size, lifting_dim, num_eigenfunc, grid_size
         # לשכפל בכמות הבאצ׳ים
         
-        gramm_phi = compute_gram_matrix(phi_t, self.full_x_grid)
+        gramm_phi = compute_gram_matrix_1d(phi_t, self.full_x_grid)
         # gramm_phi = (batch_size = b, num_eigenfunc = l, num_eigenfunc = l)
         
-        # gramm_phi = self.MNO_GRM(x_res, ax_res, n_sigma, sigma_phi.item(), mu_phi.item())
-        # gramm = num_eigenfunc, num_eigenfunc
-        
+       
         phi = torch.einsum('bdln->bldn', phi_t)
         # phi = (batch_size = b, num_eigenfunc = l, lifting_dim = d, grid_size = n)
         
         # constructing the eigenfunctions
-        psi, sigma_psi, mu_psi  = (self.MNO_MLP_psi(z))
+        psi, sigma_psi, mu_psi  = (self.mlp_psi(z))
         # psi = (batch_size = b, lifting_dim = d, num_eigenfunc = l, grid_size = n)
         
-        # construct the gramm matrix
-        # gramm_psi = self.MNO_GRM(x_res, ax_res, n_sigma, sigma_psi.item(), mu_psi.item())
         
-        gramm_psi = compute_gram_matrix(psi, self.full_x_grid)
+        gramm_psi = compute_gram_matrix_1d(psi, self.full_x_grid)
         # gramm_psi = (batch_size = b, num_eigenfunc = l, num_eigenfunc = l)
         
 
         for _ in range(self.kernel_layers):
-            v = self.MNO_KO(v, phi, psi, domain)
+            v = self.kernel(v, phi, psi, domain)
 
         # permute for final projections
         v = v.permute(0,2,1)

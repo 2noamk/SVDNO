@@ -8,10 +8,10 @@ from torch.nn.parameter import Parameter
 from timeit import default_timer
 
 import sys
-sys.path.append('/u/noamkoren/MNO/')
+sys.path.append('/u/noamkoren/SiNO/')
 
 """The MLP class, returns the eigenfunctions"""
-class MLP(nn.Module):
+class MLP2D(nn.Module):
     def __init__(self, in_channel, lifting_dim, num_eigenfunc, H, N_H):
         """
         The MLP generating the eigenfunctions. Has several hyperparameters:
@@ -20,7 +20,7 @@ class MLP(nn.Module):
         H       - hidden layer dimensionality
         N_H     - number of hidden layers
         """
-        super(MLP, self).__init__()
+        super(MLP2D, self).__init__()
 
         # input layer
         self.in_layer = nn.Linear(in_channel, H)
@@ -92,7 +92,7 @@ def compute_gram_matrix_2d(phi, x_grid, y_grid):
     return gram_matrix
 
 """The kernel operator class, maps v_{t} to v_{t+1}."""
-class kernel_operator(nn.Module):
+class KernelOperator2D(nn.Module):
     def __init__(self, lifting_dim, num_eigenfunc):
         """
         The kernel operator. Maps v_{t} to v_{t+1}.
@@ -100,7 +100,7 @@ class kernel_operator(nn.Module):
         lifting_dim  - the latent dimensionality
         num_eigenfunc   - the number of eigenfunctions
         """
-        super(kernel_operator, self).__init__()
+        super(KernelOperator2D, self).__init__()
 
         # linear transform
         self.w_lin = nn.Linear(lifting_dim, lifting_dim)
@@ -141,12 +141,12 @@ class kernel_operator(nn.Module):
         return output
 
 """The full model"""
-class MNO_Net_Gramm_2D(nn.Module):
+class SVD2d(nn.Module):
     def __init__(self, in_channel, num_eigenfunc, H, N_H, lifting_dim, grid_range, grid_size, 
                  kernel_layers=4, out_dim=0, device='cuda'):
-        super(MNO_Net_Gramm_2D, self).__init__()
+        super(SVD2d, self).__init__()
         """
-        MNO network generalized to 2D input grids
+        SVD network generalized to 2D input grids
         """
         self.device = device
         
@@ -161,19 +161,14 @@ class MNO_Net_Gramm_2D(nn.Module):
             self.full_y_grid = self.full_y_grid.to(device)
 
 
+        # Φ, Ψ generators
+        self.mlp_phi = MLP2D(in_channel, lifting_dim, num_eigenfunc, H, N_H)
+        self.mlp_psi = MLP2D(in_channel, lifting_dim, num_eigenfunc, H, N_H)
+
+        self.kernel = KernelOperator2D(lifting_dim, num_eigenfunc)
         self.kernel_layers = kernel_layers
-
-        # 2D MLPs for eigenfunction construction
-        self.MNO_MLP_phi = MLP(in_channel, lifting_dim, num_eigenfunc, H, N_H)
-        self.MNO_MLP_psi = MLP(in_channel, lifting_dim, num_eigenfunc, H, N_H)
-
-        # Kernel operator
-        self.MNO_KO = kernel_operator(lifting_dim, num_eigenfunc)
-
-        # Input lift: now takes 3D input (a(x,y), x, y)
+        
         self.lift = nn.Linear(in_channel, lifting_dim)
-
-        # Output projection
         self.fc1 = nn.Linear(lifting_dim, 2 * lifting_dim)
         self.fc2 = nn.Linear(2 * lifting_dim, 1)
 
@@ -186,17 +181,17 @@ class MNO_Net_Gramm_2D(nn.Module):
         v = self.lift(z).permute(0, 3, 1, 2)     # (b, d, n, m)
 
         # Construct left eigenfunctions (phi)
-        phi_t, sigma_phi, mu_phi = self.MNO_MLP_phi(z)  # (b, d, l, n, m)
+        phi_t, sigma_phi, mu_phi = self.SVD_MLP_phi(z)  # (b, d, l, n, m)
         gramm_phi = compute_gram_matrix_2d(phi_t, self.full_x_grid, self.full_y_grid)
         phi = phi_t.permute(0, 2, 1, 3, 4)  # (b, l, d, n, m)
 
         # Construct right eigenfunctions (psi)
-        psi, sigma_psi, mu_psi = self.MNO_MLP_psi(z)     # (b, d, l, n, m)
+        psi, sigma_psi, mu_psi = self.SVD_MLP_psi(z)     # (b, d, l, n, m)
         gramm_psi = compute_gram_matrix_2d(psi, self.full_x_grid, self.full_y_grid)
 
         # Repeated kernel operator layers
         for _ in range(self.kernel_layers):
-            v = self.MNO_KO(v, phi, psi, self.full_x_grid, self.full_y_grid)
+            v = self.kernel(v, phi, psi, self.full_x_grid, self.full_y_grid)
 
         # Final projection
         v = v.permute(0, 2, 3, 1)  # (b, n, m, d)

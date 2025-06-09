@@ -8,11 +8,11 @@ from torch.nn.parameter import Parameter
 from timeit import default_timer
 
 import sys
-sys.path.append('/u/noamkoren/MNO/')
+sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_naca_data
-from svd2d import MNO_Net_Gramm_2D
+from svd2d import SVD2d
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -35,7 +35,7 @@ ntest = 200
 batch_size = 8
 learning_rate = 0.001
 
-epochs = 1
+epochs = 500
 step_size = 100
 gamma = 0.5
 
@@ -59,7 +59,7 @@ grid_size_y = s2
 grid_size = grid_size_x, grid_size_y
 
 data_name='airfoil'
-model_class=MNO_Net_Gramm_2D
+model_class=SVD2d
 
 loss_type = 'l2'
 

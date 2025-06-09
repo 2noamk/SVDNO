@@ -2,7 +2,7 @@ import numpy as np
 import torch
 
 import sys
-sys.path.append(f'/u/noamkoren/MNO/')
+sys.path.append(f'/u/noamkoren/SiNO/')
 from utils import MatReader, UnitGaussianNormalizer
 
 

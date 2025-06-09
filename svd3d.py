@@ -93,7 +93,7 @@ class KernelOperator3D(nn.Module):
                                  ).permute(0, 4, 1, 2, 3)
         return F.gelu(v_projected + kernel)
 
-class MNO_Net_Gramm_3D(nn.Module):
+class SVD3d(nn.Module):
     """
     Lifts a scalar field a(x,y,z) ➜ latent v,
     applies repeated learned kernel operators,
