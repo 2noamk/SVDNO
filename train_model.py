@@ -13,11 +13,18 @@ from timeit import default_timer
 sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
 from utils import LpLoss
 
+
 def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, loss_type, 
                   test_e, test_orn, random_seed, max_retries=500, wait_seconds=2, last_test_loss=0, 
-                  last_test_orn=0, gamma=0, step_size=0):
-    excel_path = f"/u/noamkoren/SiNO/results/{data_name}_svd_log.xlsx"
+                  last_test_orn=0, gamma=0, step_size=0, mno=False, no_orth=False):
+    if mno:
+        excel_path = f"/u/noamkoren/SiNO/results/{data_name}_mno_log.xlsx"
+    elif no_orth:
+        excel_path = f"/u/noamkoren/SiNO/results/{data_name}_no_orth_log.xlsx"
+    else:
+        excel_path = f"/u/noamkoren/SiNO/results/{data_name}_svd_log.xlsx"
 
+        
     log_data = {
         "num_eigenfunc": [num_eigenfunc],
         "H": [H],
@@ -57,7 +64,7 @@ def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, 
 def train_and_test(model, x_test, y_test, train_loader, test_loader, 
                    ntrain, ntest, epochs, batch_size,
                    learning_rate, step_size, gamma, grid_size, in_dim=1, out_dim=0,
-                   loss_type='l2', y_normalizer = None,
+                   loss_type='l2', y_normalizer=None, mno=False, no_orth=False,
                    plot=False, save_model=False, device='cuda'):
     
 
@@ -65,6 +72,11 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
     """ Training and testing """
     # optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-6)    
     # scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=iterations)
+    
+    if mno: orn_loss_weight = 0.5
+    elif no_orth: orn_loss_weight = 0.0
+    else: orn_loss_weight = 1.0
+        
     
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma)
@@ -119,10 +131,10 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
             orn_s = orn_phi + orn_psi
             
             if loss_type == 'l2':
-                l2_orn = l2 + orn_s
+                l2_orn = l2 + orn_loss_weight * orn_s
                 l2_orn.backward()
             elif loss_type == 'mse':
-                mse_orn = mse + orn_s
+                mse_orn = mse + orn_loss_weight * orn_s
                 mse_orn.backward()
 
             optimizer.step()
@@ -299,7 +311,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
 def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
                 ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
                 learning_rate, step_size, gamma, grid_size, in_channel, grid_range, in_dim=1, out_dim=0, device='cuda',
-                loss_type='l2', y_normalizer=None, random_seed=0):
+                loss_type='l2', y_normalizer=None, random_seed=0, mno=False, no_orth=False):
     model = model_class(
         in_channel=in_channel,
         num_eigenfunc=num_eigenfunc, 
@@ -330,6 +342,8 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         loss_type=loss_type,
         y_normalizer=y_normalizer,
         grid_size=grid_size,
+        mno=mno, 
+        no_orth=no_orth,
         device=device,
         )
 
@@ -348,6 +362,8 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         last_test_orn=last_test_orn,
         step_size=step_size, 
         gamma=gamma, 
+        mno=mno, 
+        no_orth=no_orth,
         )
 
 
@@ -381,7 +397,4 @@ def grid_search_tune_model(data_name, model_class, x_test, y_test, train_loader,
                             gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, in_dim=in_dim, out_dim=out_dim, device=device,
                             loss_type=loss_type, y_normalizer=y_normalizer, random_seed=random_seed)
                     return 
-"""
-bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/logns.txt python -u /u/noamkoren/SiNO/navier_stokes/svd3d_navier_stokes.py
-"""
 

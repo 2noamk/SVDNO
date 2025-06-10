@@ -1,16 +1,10 @@
 import numpy as np
 import torch
-import torch.nn as nn
-import torch.nn.functional as F
-import matplotlib.pyplot as plt
-
-from torch.nn.parameter import Parameter
-from timeit import default_timer
 
 import sys
 sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
-from train_model import grid_search_tune_model, build_and_train_model
+from train_model import build_and_train_model
 from read_data import read_naca_data
 from svd2d import SVD2d
 
@@ -27,7 +21,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/home/noam.koren/multiTS/PDE/data/airfoil/"
+data_path = "/u/noamkoren/SiNO/data/airfoil/"
 
 ntrain = 1000
 ntest = 200
@@ -43,7 +37,7 @@ gamma = 0.5
 num_eigenfunc = 5       
 H = 32           # hidden layer dimensionality
 N_H = 2          # number of hidden layers
-lifting_dim = 32 # the latent dimensionality
+lifting_dim = 256 # the latent dimensionality
 
 
 r1 = 1
@@ -59,6 +53,7 @@ grid_size_y = s2
 grid_size = grid_size_x, grid_size_y
 
 data_name='airfoil'
+
 model_class=SVD2d
 
 loss_type = 'l2'
@@ -67,12 +62,12 @@ iterations = epochs*(ntrain//batch_size)
 
 x_test, y_test, train_loader, test_loader, test_loader2 = read_naca_data(data_path, ntrain, ntest, r1, r2, s1, s2, batch_size)
     
+build_and_train_model(
+    data_name=data_name, model_class=model_class, 
+    x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader,
+    ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
+    epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  
+    gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
+    loss_type=loss_type, random_seed=random_seed
+    )
 
-grid_search_tune_model(
-            data_name=data_name,
-            model_class=model_class, 
-            x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader, 
-            ntrain=ntrain, ntest=ntest,  
-            epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size, 
-            gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
-            loss_type=loss_type, random_seed=random_seed)

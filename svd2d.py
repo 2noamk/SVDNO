@@ -181,12 +181,12 @@ class SVD2d(nn.Module):
         v = self.lift(z).permute(0, 3, 1, 2)     # (b, d, n, m)
 
         # Construct left eigenfunctions (phi)
-        phi_t, sigma_phi, mu_phi = self.SVD_MLP_phi(z)  # (b, d, l, n, m)
+        phi_t, sigma_phi, mu_phi = self.mlp_phi(z)  # (b, d, l, n, m)
         gramm_phi = compute_gram_matrix_2d(phi_t, self.full_x_grid, self.full_y_grid)
         phi = phi_t.permute(0, 2, 1, 3, 4)  # (b, l, d, n, m)
 
         # Construct right eigenfunctions (psi)
-        psi, sigma_psi, mu_psi = self.SVD_MLP_psi(z)     # (b, d, l, n, m)
+        psi, sigma_psi, mu_psi = self.mlp_psi(z)     # (b, d, l, n, m)
         gramm_psi = compute_gram_matrix_2d(psi, self.full_x_grid, self.full_y_grid)
 
         # Repeated kernel operator layers

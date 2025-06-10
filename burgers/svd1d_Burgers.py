@@ -19,7 +19,7 @@ device = ('cuda' if torch.cuda.is_available() else 'cpu')
 
 """ Model configurations """
 data_name = 'burgers'
-data_path = '/home/noam.koren/multiTS/PDE/data/burgers/burgers_data_R10.mat'
+data_path = '/u/noamkoren/SiNO/data/burgers/burgers_data_R10.mat'
 ntrain = 1000
 ntest = 100
 
@@ -55,13 +55,3 @@ build_and_train_model(
     gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
     loss_type=loss_type, random_seed=random_seed
     )
-
-
-# grid_search_tune_model(
-#             data_name=data_name,
-#             model_class=SVD1d, 
-#             x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader, 
-#             ntrain=ntrain, ntest=ntest,  
-#             epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size, 
-#             gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
-#             loss_type=loss_type, random_seed=random_seed)

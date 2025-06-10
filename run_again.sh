@@ -1,12 +1,12 @@
 #!/bin/bash
-data=plasticity
-dim=3
+data=darcy
+dim=2
 
 log_dir="/u/noamkoren/SiNO/log_files"
 script_path="/u/noamkoren/SiNO/$data/svd${dim}d_$data.py"
 
 for file in "$log_dir"/$data*.txt; do
-  if grep -q "Terminated" "$file" && ! grep -q "Successfully completed" "$file"; then
+  if (grep -q "Terminated" "$file" || grep -q "killed" "$file" ) && ! grep -q "Successfully completed" "$file"; then
     filename=$(basename "$file" .txt)
     param_str=${filename#$data}
 
@@ -86,7 +86,7 @@ for file in "$log_dir"/$data*.txt; do
 
     bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 \
       -o "$file" \
-      python -u "$script_path" \
+      python -u "$script_path" \/u/noamkoren/SiNO/run_again.sh
         --num_eigenfunc "$num_eigenfunc" \
         --N_H "$N_H" \
         --H "$H" \
