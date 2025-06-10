@@ -20,20 +20,21 @@ device = ('cuda' if torch.cuda.is_available() else 'cpu')
 
 model_class = MNO2d
 
-x_test, y_test, train_loader, test_loader = read_naca_data(data_path, ntrain, ntest, sub, batch_size)
+if __name__ == "__main__":
+    x_test, y_test, train_loader, test_loader = read_naca_data(data_path, ntrain, ntest, sub, batch_size)
 
-mno=True
+    mno=True
 
 
-build_and_train_model(
-    data_name=data_name, model_class=model_class, 
-    x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader,
-    ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
-    epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  
-    gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
-    loss_type=loss_type, random_seed=random_seed, mno=mno, no_orth=False
-    )
+    build_and_train_model(
+        data_name=data_name, model_class=model_class, 
+        x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader,
+        ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
+        epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  
+        gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
+        loss_type=loss_type, random_seed=random_seed, mno=mno, no_orth=False
+        )
 
-"""
-bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 -o /u/noamkoren/SiNO/ablations/mno_airfoil.txt python -u /u/noamkoren/SiNO/airfoil/mno2d_naca.py
-"""
+    """
+    bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 -o /u/noamkoren/SiNO/ablations/mno_airfoil.txt python -u /u/noamkoren/SiNO/airfoil/mno2d_naca.py
+    """

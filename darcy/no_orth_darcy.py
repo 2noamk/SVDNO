@@ -19,20 +19,20 @@ if torch.cuda.is_available():
 device = ('cuda' if torch.cuda.is_available() else 'cpu')
 
 model_class = MNO2d
+if __name__ == "__main__":
+    x_test, y_test, train_loader, test_loader, y_normalizer = read_darcy_data(data_path, ntrain, ntest, sub, batch_size)
 
-x_test, y_test, train_loader, test_loader = read_darcy_data(data_path, ntrain, ntest, sub, batch_size)
-
-no_orth=True
+    no_orth=True
 
 
-build_and_train_model(
-    data_name=data_name, model_class=model_class, 
-    x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader,
-    ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
-    epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  
-    gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
-    loss_type=loss_type, random_seed=random_seed, mno=False, no_orth=no_orth
-    )
+    build_and_train_model(
+        data_name=data_name, model_class=model_class, 
+        x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader,
+        ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
+        epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  
+        gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
+        loss_type=loss_type, y_normalizer=y_normalizer, random_seed=random_seed, mno=False, no_orth=no_orth
+        )
 
 """
 bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/ablations/no_orth_darcy.txt python -u /u/noamkoren/SiNO/darcy/no_orth_darcy.py
