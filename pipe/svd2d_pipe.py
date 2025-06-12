@@ -48,6 +48,8 @@ parser.add_argument("--num_eigenfunc", type=int, default=3)
 parser.add_argument("--N_H", type=int, default=2)
 parser.add_argument("--H", type=int, default=5)
 parser.add_argument("--lifting_dim", type=int, default=5)
+parser.add_argument("--gamma", type=int, default=0.5)
+parser.add_argument("--step_size", type=int, step_size=100)
 args = parser.parse_args()
 
 num_eigenfunc = args.num_eigenfunc
@@ -89,41 +91,3 @@ build_and_train_model(
     loss_type=loss_type, random_seed=random_seed
     )
 
-
-# parser = argparse.ArgumentParser()
-# parser.add_argument("--num_eigenfunc_r1", type=int, default=3)
-# parser.add_argument("--num_eigenfunc_r2", type=int, default=10)
-# parser.add_argument("--N_H_r1", type=int, default=2)
-# parser.add_argument("--N_H_r2", type=int, default=8)
-# parser.add_argument("--H_r1", type=int, default=5)
-# parser.add_argument("--H_r2", type=int, default=9)
-# parser.add_argument("--lifting_dim_r1", type=int, default=5)
-# parser.add_argument("--lifting_dim_r2", type=int, default=9)
-# args = parser.parse_args()
-
-# num_eigenfunc_r1 = args.num_eigenfunc_r1
-# num_eigenfunc_r2 = args.num_eigenfunc_r2
-# N_H_r1 = args.N_H_r1
-# N_H_r2 = args.N_H_r2
-# H_r1 = args.H_r1
-# H_r2 = args.H_r2
-# lifting_dim_r1 = args.lifting_dim_r1
-# lifting_dim_r2 = args.lifting_dim_r2
-
-
-# grid_search_tune_model(
-#             data_name=data_name,
-#             model_class=model_class, 
-#             x_test=x_test, y_test=y_test,
-#             train_loader=train_loader, test_loader=test_loader, 
-#             ntrain=ntrain, ntest=ntest,  
-#             epochs=epochs, batch_size=batch_size, 
-#             learning_rate=learning_rate, step_size=step_size, 
-#             gamma=gamma, grid_size=grid_size, 
-#             in_channel=in_channel, grid_range=grid_range, 
-#             num_eigenfunc_r1=num_eigenfunc_r1, num_eigenfunc_r2=num_eigenfunc_r2, 
-#             N_H_r1=N_H_r1, N_H_r2=N_H_r2, 
-#             H_r1=H_r1, H_r2=H_r2, lifting_dim_r1=lifting_dim_r1, lifting_dim_r2=lifting_dim_r2,
-#             device=device, loss_type=loss_type, 
-#             random_seed=random_seed
-#             )

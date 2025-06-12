@@ -9,13 +9,16 @@ for i in {8..15}; do
           for step_size in 10   25   50; do
             k=$((1 << k_exp))
             j=$((1 << j_exp))
-            logfile="/u/noamkoren/SiNO/log_files/ac${i}${l}${k}${j}${gamma}${step_size}.txt"
-            echo "Submitting job with num_eigenfunc=${i}, N_H=${l}, H=${k}, lifting_dim=${j}, gamma=${gamma}, step_size=${step_size}"
+
+            gamma_idx=$(printf '%d' "$(echo "$gamma * 10" | bc -l)")
+            logfile="/u/noamkoren/SiNO/log_files/ac${i}${l}${k}${j}${gamma_idx}${step_size}.txt"
+            echo "Submitting job with num_eigenfunc=${i}, N_H=${l}, H=${k}, lifting_dim=${j}, gamma=${gamma_idx}, step_size=${step_size}"
+            echo "${logfile}"
 
             bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 \
               -o "$logfile" \
               python -u /u/noamkoren/SiNO/allen_cahn/svd2d_ac.py \
-                --gamma "$gamma" \
+                --gamma "$gamma_idx" \
                 --step_size "$step_size" \
                 --num_eigenfunc "$i" \
                 --N_H "$l" \
