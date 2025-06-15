@@ -4,7 +4,7 @@
 /home/noam.koren/multiTS/PDE/neural_operator/MNO/models/
 /home/noam  .koren/multiTS/PDE/neural_operator/MNO/models_old/
 /u/noamkoren/SiNO/baseline_models/*
-
+*.hdf5
 *model
 *.png
 *.pdf

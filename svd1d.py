@@ -80,6 +80,79 @@ class MLP1D(nn.Module):
         # singular_functions = (b=batch_size, d=lifting_dim, l=num_eigenfunc, n=grid_size)
         return singular_functions, torch.abs(self.sigma), self.mu
 
+import torch
+import torch.nn as nn
+
+class LSTM1D(nn.Module):
+    """
+    Generates eigenfunctions with an LSTM backbone instead of an MLP.
+
+    Parameters
+    ----------
+    input_size : int
+        Dimensionality of each time-step (was `in_channel` in the MLP).
+    hidden_size : int
+        Number of hidden units in each LSTM layer (was `H`).
+    num_layers : int
+        How many stacked LSTM layers to use (was `N_H`).
+    lifting_dim : int
+        Output width per eigenfunction (kept from the original code).
+    num_eigenfunc : int
+        Number of eigenfunctions to generate (kept from the original code).
+    """
+    def __init__(self,
+                 input_size: int,
+                 hidden_size: int,
+                 num_layers: int,
+                 lifting_dim: int,
+                 num_eigenfunc: int):
+        super().__init__()
+
+        # ---------- recurrent backbone ----------
+        self.lstm = nn.LSTM(
+            input_size=input_size,
+            hidden_size=hidden_size,
+            num_layers=num_layers,
+            batch_first=True  # shape = (B, T, F)
+        )
+
+        # ---------- linear readout ----------
+        self.readout = nn.Linear(
+            hidden_size,
+            lifting_dim * num_eigenfunc
+        )
+
+        self.lifting_dim = lifting_dim
+        self.num_eigenfunc = num_eigenfunc
+
+        # ---------- optional Gaussian params ----------
+        self.mu    = nn.Parameter(torch.tensor(0.0))
+        self.sigma = nn.Parameter(torch.tensor(1.0))
+
+    # -------------------------------------------------
+    def forward(self, x):
+        """
+        Parameters
+        ----------
+        x : Tensor, shape (B, T, input_size)
+            A sequence for each sample. If you previously fed one vector per sample
+            you can treat the sequence length T as 1.
+
+        Returns
+        -------
+        out : Tensor, shape (B, num_eigenfunc, lifting_dim)
+        """
+        # Run through LSTM
+        _, (h_n, _) = self.lstm(x)      # h_n shape: (num_layers, B, hidden_size)
+        last_hidden = h_n[-1]           # take top-layer hidden state → (B, hidden_size)
+
+        # Linear projection to coefficients
+        y = self.readout(last_hidden)   # (B, lifting_dim * num_eigenfunc)
+
+        # Reshape exactly like the old implementation did
+        return y.view(-1, self.num_eigenfunc, self.lifting_dim)
+
+
 class MLP1(nn.Module):
     def __init__(self, in_channel, lifting_dim, num_eigenfunc, H, N_H, kernel_size=3):
         """
