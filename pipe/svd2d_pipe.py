@@ -49,7 +49,7 @@ parser.add_argument("--N_H", type=int, default=2)
 parser.add_argument("--H", type=int, default=5)
 parser.add_argument("--lifting_dim", type=int, default=5)
 parser.add_argument("--gamma", type=int, default=0.5)
-parser.add_argument("--step_size", type=int, step_size=100)
+parser.add_argument("--step_size", type=int, default=100)
 args = parser.parse_args()
 
 num_eigenfunc = args.num_eigenfunc
