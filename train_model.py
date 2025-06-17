@@ -16,7 +16,7 @@ from utils import LpLoss
 
 def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, loss_type, 
                   test_e, test_orn, random_seed, max_retries=500, wait_seconds=2, last_test_loss=0, 
-                  last_test_orn=0, gamma=0, step_size=0, mno=False, no_orth=False):
+                  last_test_orn=0, gamma=0, step_size=0, mlp_type=None, mno=False, no_orth=False):
     if mno:
         excel_path = f"/u/noamkoren/SiNO/results/{data_name}_mno_log.xlsx"
     elif no_orth:
@@ -39,6 +39,7 @@ def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, 
         "last_test_orn": [last_test_orn],
         "gamma": [gamma], 
         "step_size": [step_size],
+        "mlp_type": [mlp_type],
     }
 
     df_new = pd.DataFrame(log_data)
@@ -112,9 +113,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
                 else:
                     out = out.reshape(batch_size, *grid_size)
             if out_dim == 1:
-                print(out.shape, y.shape)
                 out = out.squeeze(-1)    
-                print(out.shape, y.shape)  
             """ out = batch, grid_size, 'out_dim'   gramm_phi, gramm_psi = batch_size, num_eig, num_eig """
               
             if y_normalizer != None: out = y_normalizer.decode(out)
@@ -165,9 +164,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
                     else:
                         out = out.reshape(batch_size, *grid_size)
                 if out_dim == 1:
-                    print(out.shape, y.shape)
                     out = out.squeeze(-1)    
-                    print(out.shape, y.shape)     
                 if y_normalizer != None: out = y_normalizer.decode(out)
                 
                 bs = out.shape[0]
@@ -310,7 +307,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
 
 def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
                 ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
-                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, in_dim=1, out_dim=0, device='cuda',
+                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, mlp_type, in_dim=1, out_dim=0, device='cuda',
                 loss_type='l2', y_normalizer=None, random_seed=0, mno=False, no_orth=False):
     model = model_class(
         in_channel=in_channel,
@@ -321,6 +318,7 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         grid_range=grid_range,
         grid_size=grid_size,
         out_dim=out_dim,
+        mlp_type=mlp_type,
         device=device
         ).to(device)
         
@@ -362,6 +360,7 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         last_test_orn=last_test_orn,
         step_size=step_size, 
         gamma=gamma, 
+        mlp_type=mlp_type,
         mno=mno, 
         no_orth=no_orth,
         )

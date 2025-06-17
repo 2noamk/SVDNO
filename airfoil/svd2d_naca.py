@@ -1,12 +1,12 @@
 import numpy as np
 import torch
-
+import argparse
 import sys
 sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
 from train_model import build_and_train_model
 from read_data import read_naca_data
-from svd2d import SVD2d
+from svd2d import SVD2d, MLP2D, LSTM2D, CONV2D, TCN2D
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -40,6 +40,34 @@ N_H = 2          # number of hidden layers
 lifting_dim = 256 # the latent dimensionality
 
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--step_size", type=int, default=100)
+parser.add_argument("--gamma", type=int, default=0.5)
+parser.add_argument("--num_eigenfunc", type=int, default=5)
+parser.add_argument("--N_H", type=int, default=2)
+parser.add_argument("--H", type=int, default=32)
+parser.add_argument("--lifting_dim", type=int, default=256)
+parser.add_argument(
+    "--mlp_type",
+    type=str,
+    default="conv",                 # current hard-coded choice
+    choices=["mlp", "lstm", "conv", "tcn"],
+    help="Backbone to generate eigenfunctions"
+)
+
+args = parser.parse_args()
+
+MLP_TYPES = {
+    "mlp":  MLP2D,
+    "lstm": LSTM2D,
+    "conv": CONV2D,
+    "tcn":  TCN2D,
+}
+
+mlp_type = MLP_TYPES[args.mlp_type]
+
+
+
 r1 = 1
 r2 = 1
 s1 = int(((221 - 1) / r1) + 1)
@@ -67,7 +95,7 @@ build_and_train_model(
     x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader,
     ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
     epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  
-    gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, device=device,
+    gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, mlp_type=mlp_type, device=device,
     loss_type=loss_type, random_seed=random_seed
     )
 
