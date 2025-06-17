@@ -2,7 +2,6 @@ import re
 import glob
 import pandas as pd
 
-# Constants
 LEARNING_RATE = 0.001
 LOSS_TYPE = "L2"
 RANDOM_SEED = 0
@@ -89,6 +88,7 @@ def collect_all_logs(data):
 
     df.to_excel(out_xlsx, index=False)
     print(f"Saved summary with {len(df)} entries to {out_xlsx}")
+
 
 if __name__ == "__main__":
     collect_all_logs(data="naca")

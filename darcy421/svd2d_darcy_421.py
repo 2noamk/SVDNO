@@ -63,7 +63,7 @@ grid_size_x = h
 grid_size_y = h 
 grid_size = grid_size_x, grid_size_y
 
-data_name='darcy'
+data_name='darcy421_'
 
 model_class=SVD2d
 

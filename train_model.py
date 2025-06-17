@@ -100,6 +100,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
         for x, y in train_loader:
             x, y = x.to(device), y.to(device)
             """ x = batch, grid_size, 'in_dim', y = batch, grid_size, 'out_dim' """
+            batch_size = y.shape[0]
             optimizer.zero_grad()
             out, gramm_phi, gramm_psi = model(x)
             if out_dim:
@@ -151,7 +152,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
         with torch.no_grad():
             for x, y in test_loader:
                 x, y = x.to(device), y.to(device)
-
+                batch_size = y.shape[0]
                 out, gramm_phi, gramm_psi = model(x)
                 if out_dim:
                     if isinstance(grid_size, int):

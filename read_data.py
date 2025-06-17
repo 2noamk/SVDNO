@@ -1,7 +1,9 @@
 import numpy as np
+import math as mt
 import torch
-
 import sys
+import h5py
+import os
 sys.path.append(f'/u/noamkoren/SiNO/')
 from utils import MatReader, UnitGaussianNormalizer
 
@@ -209,8 +211,7 @@ def read_darcy_data(data_path, ntrain, ntest, sub, h, batch_size=20):
     test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test),
                                             batch_size=batch_size, shuffle=False)
     return x_test, y_test, train_loader, test_loader, y_normalizer
- 
- 
+
  
 def read_navier_stokes_data(data_path, ntrain, ntest, sub, h, T_in, T, batch_size):
     reader = MatReader(data_path)
@@ -238,3 +239,42 @@ def read_navier_stokes_data(data_path, ntrain, ntest, sub, h, T_in, T, batch_siz
     
     return test_a, test_u, train_loader, test_loader, y_normalizer
   
+
+def read_darcy2d_data(data_path="/u/noamkoren/SiNO/data/darcy/2D_DarcyFlow_beta1_0_Train.hdf5", batch_size=16,
+                      initial_step=1, reduced_resolution=1, reduced_resolution_t=1,
+                      reduced_batch=1, test_ratio=0.1):
+ 
+    with h5py.File(data_path, 'r') as f:
+        u = np.array(f['tensor'], dtype=np.float32)  # shape: [n, t=1, x, y]
+        nu = np.array(f['nu'], dtype=np.float32)     # shape: [n, 1, x, y] or [n, x, y]
+
+        u = u[::reduced_batch, :, ::reduced_resolution, ::reduced_resolution]
+        u = np.transpose(u, (0, 2, 3, 1))  # → [n, x, y, t]
+        
+        if len(nu.shape) == 4:
+            nu = nu[::reduced_batch, :, ::reduced_resolution, ::reduced_resolution]
+            nu = np.transpose(nu, (0, 2, 3, 1))  # → [n, x, y, 1]
+        elif len(nu.shape) == 3:
+            nu = nu[::reduced_batch, ::reduced_resolution, ::reduced_resolution]
+            nu = np.expand_dims(nu, axis=-1)  # → [n, x, y, 1]
+        else:
+            raise ValueError(f"Unexpected shape of 'nu': {nu.shape}")
+
+    # Trim solution to initial step, and add channel dim
+    data_x = torch.tensor(nu[:, :, :, :initial_step], dtype=torch.float32) # shape: [n, x, y, 1]
+    data_y = torch.tensor(u[:, :, :, :], dtype=torch.float32).squeeze(-1)              # shape: [n, x, y]
+
+    total_samples = data_x.shape[0]
+    test_split_idx = int(total_samples * (1 - test_ratio))
+
+    x_train = data_x[:test_split_idx]
+    y_train = data_y[:test_split_idx]
+    x_test = data_x[test_split_idx:]
+    y_test = data_y[test_split_idx:]
+
+    train_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_train, y_train),
+                                               batch_size=batch_size, shuffle=True)
+    test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test),
+                                              batch_size=batch_size, shuffle=False, drop_last=True)
+
+    return x_train, x_test, y_test, train_loader, test_loader
