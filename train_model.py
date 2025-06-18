@@ -32,8 +32,8 @@ def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, 
         "lifting_dim": [lifting_dim],
         "learning_rate": [learning_rate],
         "loss_type": [loss_type],
-        "Mean Error (%)": [100 * torch.mean(test_e).item()],
-        "ORN Error (%)": [100 * torch.mean(test_orn).item()],
+        "Mean Error (%)": [10000],#[100 * torch.mean(test_e).item()],
+        "ORN Error (%)": [10000],#[100 * torch.mean(test_orn).item()],
         "random_seed": [random_seed],
         "last_test_loss": [last_test_loss], 
         "last_test_orn": [last_test_orn],
@@ -193,6 +193,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
         last_test_loss = test_l2
         last_test_orn = test_orn
 
+    return 100000, 100000, last_test_loss, last_test_orn
 
     """ Prediction """
     pred = []
@@ -205,10 +206,13 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
         
         index = 0
         for x, y in test_loader:
+            # if index > 79: print(-2, index)
             test_l2 = 0 
             x, y = x.to(device), y.to(device)
+            # if index > 79: print(-1, index)
 
             out, gramm_phi, gramm_psi = model(x)
+            # if index > 79: print(0, index)
             if out_dim:
                 if isinstance(grid_size, int):
                     out = out.reshape(batch_size, grid_size, out_dim)
@@ -222,24 +226,39 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
             if out_dim == 1:
                 out = out.squeeze(-1)    
             
+            # if index > 79: print(1, index)
             if y_normalizer != None: out = y_normalizer.decode(out)            
             
+            # if index > 79: print(2, index)
             bs = out.shape[0]
+            # if index > 79: print(3, index)
             test_l2 = myloss(out.view(bs, -1), y.view(bs, -1)).item()
+            # if index > 79: print(4, index)
             mse = torch.mean(torch.square(out.view(bs, -1) -y.view(bs, -1)))
 
+            # if index > 79: print(5, index)
             
             uni = torch.eye(gramm_phi.size()[1]).to(device)
+            # if index > 79: print(6, index)
             orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
+            # if index > 79: print(7, index)
             orn_psi = torch.mean(((gramm_psi.to(device) - uni).flatten())**2)
+            # if index > 79: print(8, index)
             orn_s = orn_phi + orn_psi
             
+            # if index > 79: print(9, index)
             test_orn.append(orn_s)
 
+            # if index > 79: print(10, index)
             test_e.append(test_l2)
             test_mse.append( mse )
+            # if index > 79: print(11,index)
             pred.append(out)
+            # if index > 79: print(12,index)
             print("Batch-{}, Test-loss-{:0.6f}, Test-orn-{:0.6f}".format(index, test_l2, test_orn[-1]))
+            if index == 79:
+                last_test_loss = test_l2
+                last_test_orn = test_orn[-1]
             index += 1
    
 

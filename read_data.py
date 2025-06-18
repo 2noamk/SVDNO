@@ -278,3 +278,53 @@ def read_darcy2d_data(data_path="/u/noamkoren/SiNO/data/darcy/2D_DarcyFlow_beta1
                                               batch_size=batch_size, shuffle=False, drop_last=True)
 
     return x_train, x_test, y_test, train_loader, test_loader
+
+
+def read_dr_data(file_path="/u/noamkoren/SiNO/data/df/ReacDiff_Nu0.5_Rho1.0.hdf5", 
+                 batch_size=50,
+                initial_step=1,
+                reduced_resolution=1,
+                reduced_resolution_t=1,
+                reduced_batch=1,
+                test_ratio=0.1):
+    
+    with h5py.File(file_path, 'r') as f:
+        assert 'tensor' in f.keys(), "'tensor' key missing in file"
+
+        # Load data
+        _data = np.array(f['tensor'], dtype=np.float32)
+        nt = min(_data.shape[1], f['t-coordinate'].shape[0]) if 't-coordinate' in f else 1
+
+        _data = _data[::reduced_batch, ::reduced_resolution_t, ::reduced_resolution]  # downsample
+        _data = np.transpose(_data[:, :, :], (0, 2, 1))  # → [n, x, t]
+        data = _data[:, :, :, None]  # → [n, x, t, 1]
+
+        x = np.array(f['x-coordinate'], dtype='f')
+        t = np.array(f['t-coordinate'], dtype='f')[:nt] if 't-coordinate' in f else np.array([0], dtype='f')
+
+        x = torch.tensor(x, dtype=torch.float)
+        t = torch.tensor(t, dtype=torch.float)
+
+        X, T = torch.meshgrid(x, t, indexing='ij')  # [x, t]
+        grid = torch.stack((X, T), dim=-1)[::reduced_resolution, ::reduced_resolution_t]  # [x//rr, t//rrt, 2]
+
+    data = torch.tensor(data, dtype=torch.float32)  # [n, x, t, 1]
+    total_samples = data.shape[0]
+    split_idx = int(total_samples * (1 - test_ratio))
+
+    # Inputs: first t steps; Outputs: full sequence
+    x_all = data[:, :, :initial_step, :]  # [n, x, initial_step, 1]
+    y_all = data.squeeze(-1)  # [n, x, t, 1]
+
+    x_train = x_all[:split_idx]
+    y_train = y_all[:split_idx]
+    x_test = x_all[split_idx:]
+    y_test = y_all[split_idx:]
+
+    train_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_train, y_train, grid.expand(x_train.shape[0], -1, -1, -1)),
+                              batch_size=batch_size, shuffle=True)
+    test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test, grid.expand(x_test.shape[0], -1, -1, -1)),
+                             batch_size=batch_size, shuffle=False, drop_last=True)
+
+    return x_train, x_test, y_test, train_loader, test_loader
+

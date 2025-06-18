@@ -25,7 +25,7 @@ data_path = "/u/noamkoren/SiNO/data/darcy/2D_DarcyFlow_beta1_0_Train.hdf5"
 
 batch_size = 16
 learning_rate = 0.001
-epochs = 1
+epochs = 500
 step_size = 100
 gamma = 0.5
 

@@ -1,2 +1,0 @@
-1. train only orn loss and see that converges
-2. after training, check that it is ort for different datapoints/ batches
