@@ -435,7 +435,7 @@ class SVD1d(nn.Module):
         
         self.lift  = nn.Linear(2, lifting_dim) # input channel is 2: (x, a(x))
         self.fc1 = nn.Linear(lifting_dim, 2*lifting_dim)
-        self.fc2 = nn.Linear(2*lifting_dim, 1)
+        self.fc2 = nn.Linear(2*lifting_dim, out_dim)
 
     def forward(self, a, x_res=100, ax_res=100, n_sigma=2):
         # a = (batch_size, grid_size, 1)

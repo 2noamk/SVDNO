@@ -2,8 +2,8 @@
 *.pyc
 
 /home/noam.koren/multiTS/PDE/neural_operator/MNO/models/
-/home/noam  .koren/multiTS/PDE/neural_operator/MNO/models_old/
-/u/noamkoren/SiNO/baseline_models/*
+/home/noam.koren/multiTS/PDE/neural_operator/MNO/models_old/
+/u/noamkoren/SiNO/baselines/*
 *.hdf5
 *model
 *.png
@@ -12,4 +12,7 @@
 *.mat
 *.txt
 *.zip
-baseline_models/Geo-FNO
+*.h5
+*.hdf5
+*.bin
+baselines/Geo-FNO
