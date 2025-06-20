@@ -22,6 +22,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 """ Model configurations """
 data_path = "/u/noamkoren/SiNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5"
+data_name = 'ac'
 
 batch_size = 50
 learning_rate = 0.001
@@ -35,7 +36,6 @@ grid_size = 1024
 in_dim = 1
 out_dim = 101
 
-data_name = 'df'
 model_class = SVD1d
 loss_type = 'l2'
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -65,6 +65,7 @@ x_train, x_test, y_test, train_loader, test_loader = read_single_data(
 
 ntrain=x_train.shape[0]
 ntest=x_test.shape[0]
+grid_size=x_test.shape[1]
 print(x_train.shape, x_test.shape, y_test.shape)
 build_and_train_model(
     data_name=data_name,

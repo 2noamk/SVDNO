@@ -11,8 +11,8 @@ for filename in os.listdir(log_dir):
             # if "darcy" in filename: #"darcy" in filename or "ns" in filename or 
             #     os.remove(file_path)
             #     print(f"Deleted: {filename}")
-            # if "Successfully completed." in content:
-            #     os.remove(file_path)
-            #     print(f"Deleted: {filename}")
+            if "Successfully completed." in content:
+                os.remove(file_path)
+                print(f"Deleted: {filename}")
         except Exception as e:
             print(f"Error processing {filename}: {e}")
