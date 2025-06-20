@@ -358,7 +358,7 @@ class SVD2d(nn.Module):
         
         self.lift = nn.Linear(in_channel, lifting_dim)
         self.fc1 = nn.Linear(lifting_dim, 2 * lifting_dim)
-        self.fc2 = nn.Linear(2 * lifting_dim, 1)
+        self.fc2 = nn.Linear(2 * lifting_dim, out_dim)
 
     def forward(self, a):
         # a: (b, n, m, 1)

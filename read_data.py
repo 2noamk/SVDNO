@@ -281,6 +281,107 @@ def read_darcy2d_data(data_path="/u/noamkoren/SiNO/data/darcy/2D_DarcyFlow_beta1
     return x_train, x_test, y_test, train_loader, test_loader
 
 
+def read_dr_data(file_path="/u/noamkoren/SiNO/data/df/ReacDiff_Nu0.5_Rho1.0.hdf5", 
+                 batch_size=50,
+                initial_step=1,
+                reduced_resolution=1,
+                reduced_resolution_t=1,
+                reduced_batch=1,
+                test_ratio=0.1):
+    
+    with h5py.File(file_path, 'r') as f:
+        assert 'tensor' in f.keys(), "'tensor' key missing in file"
+
+        # Load data
+        _data = np.array(f['tensor'], dtype=np.float32)
+        nt = min(_data.shape[1], f['t-coordinate'].shape[0]) if 't-coordinate' in f else 1
+
+        _data = _data[::reduced_batch, ::reduced_resolution_t, ::reduced_resolution]  # downsample
+        _data = np.transpose(_data[:, :, :], (0, 2, 1))  # → [n, x, t]
+        data = _data[:, :, :, None]  # → [n, x, t, 1]
+
+        x = np.array(f['x-coordinate'], dtype='f')
+        t = np.array(f['t-coordinate'], dtype='f')[:nt] if 't-coordinate' in f else np.array([0], dtype='f')
+
+        x = torch.tensor(x, dtype=torch.float)
+        t = torch.tensor(t, dtype=torch.float)
+
+        X, T = torch.meshgrid(x, t, indexing='ij')  # [x, t]
+        grid = torch.stack((X, T), dim=-1)[::reduced_resolution, ::reduced_resolution_t]  # [x//rr, t//rrt, 2]
+
+    data = torch.tensor(data, dtype=torch.float32)  # [n, x, t, 1]
+    total_samples = data.shape[0]
+    split_idx = int(total_samples * (1 - test_ratio))
+
+    # Inputs: first t steps; Outputs: full sequence
+    x_all = data[:, :, :initial_step, :].squeeze(-1)  # [n, x, initial_step, 1]
+    y_all = data.squeeze(-1)  # [n, x, t, 1]
+
+    x_train = x_all[:split_idx]
+    y_train = y_all[:split_idx]
+    x_test = x_all[split_idx:]
+    y_test = y_all[split_idx:]
+
+    train_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_train, y_train),
+                              batch_size=batch_size, shuffle=True)
+    test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test),
+                             batch_size=batch_size, shuffle=False, drop_last=True)
+
+    return x_train, x_test, y_test, train_loader, test_loader
+
+
+def read_ds_data(
+    file_path="/u/noamkoren/SiNO/data/ds/1D_diff-sorp_NA_NA.h5",
+    batch_size=50,
+    initial_step=1,
+    reduced_resolution=4,
+    reduced_resolution_t=1,
+    reduced_batch=1,
+    test_ratio=0.1,
+):
+    with h5py.File(file_path, 'r') as f:
+        seed_list = sorted(f.keys())[::reduced_batch]
+        sample = f[seed_list[0]]
+        grid_x = np.array(sample['grid']['x'])
+        grid_t = np.array(sample['grid']['t'])
+        data_shape = sample['data'].shape  # [t, x, 1]
+        dim = len(data_shape) - 2
+
+        # Create grid (only for return/debug)
+        x = torch.tensor(grid_x, dtype=torch.float)
+        t = torch.tensor(grid_t, dtype=torch.float)
+        X, T = torch.meshgrid(x, t, indexing='ij')
+
+        # Read all usable seeds
+        data_list = []
+        for seed in seed_list:
+            try:
+                d = np.array(f[seed]['data'], dtype='f')  # [t, x, 1]
+                d = torch.tensor(d).permute(1, 0, 2)  # [x, t, 1]
+                d = d[::reduced_resolution, ::reduced_resolution_t]  # [x//rr, t//rrt, 1]
+                data_list.append(d)
+            except Exception as e:
+                print(f"[WARNING] skipping {seed}: {e}")
+
+    # Stack all samples
+    data = torch.stack(data_list).squeeze()   # [n, x, t]
+    total_samples = data.shape[0]
+    split_idx = int(total_samples * (1 - test_ratio))
+
+    x_all = data[:, :, :initial_step] # [n, x, initial_step]
+    y_all = data # [n, x, t, 1]
+
+    x_train = x_all[:split_idx]
+    y_train = y_all[:split_idx]
+    x_test = x_all[split_idx:]
+    y_test = y_all[split_idx:]
+
+    train_loader = DataLoader(TensorDataset(x_train, y_train), batch_size=batch_size, shuffle=True)
+    test_loader = DataLoader(TensorDataset(x_test, y_test), batch_size=batch_size, shuffle=False, drop_last=True)
+
+    return x_train, x_test, y_test, train_loader, test_loader
+
+
 def read_single_data(
     file_path, 
     batch_size=50,
@@ -329,6 +430,108 @@ def read_single_data(
                               batch_size=batch_size, shuffle=True)
     test_loader = DataLoader(TensorDataset(x_test, y_test),
                              batch_size=batch_size, shuffle=False, drop_last=True)
+
+    return x_train, x_test, y_test, train_loader, test_loader
+
+def read_mult_data(
+    file_path: str,
+    batch_size: int       = 50,
+    initial_step: int     = 1,
+    reduced_resolution: int      = 1,
+    reduced_resolution_t: int    = 1,
+    reduced_batch: int    = 1,
+    test_ratio: float     = 0.1,
+):
+    """
+    Load a *multi-seed* DeepONet data set from a PDEBench-style HDF5 file
+    and return ready-to-use train/test DataLoaders plus the raw tensors.
+
+    Parameters
+    ----------
+    file_name, saved_folder : str
+        Path parts for the HDF5 file (full path = saved_folder+file_name).
+    batch_size : int
+        Loader mini-batch size.
+    initial_step : int
+        How many leading time frames are exposed to the network as "input".
+    reduced_resolution, reduced_resolution_t, reduced_batch : int
+        Spatial, temporal and seed down-sampling factors.
+    test_ratio : float
+        Fraction of seeds reserved for testing.
+
+    Returns
+    -------
+    x_train, x_test, y_test : torch.Tensor
+        Raw tensors after all slicing.  Shapes:
+          *1-D space*   –  `[N, X//r, initial_step, 1]`, `[N_test, …]`, `[N_test, X//r, T//rt, 1]`
+          *2-D space*   –  `[N, X//r, Y//r, initial_step, 1]`, …
+    grid : torch.Tensor
+        Coordinate grid after the same down-sampling.  Shape `[X//r, T//rt, 2]` or
+        `[X//r, Y//r, T//rt, 3]`.
+    train_loader, test_loader : DataLoader
+        Shuffled training loader and deterministic test loader.
+    """
+
+    # ---------  inspect metadata & build coordinate grid -----------
+    with h5py.File(file_path, "r") as f:
+        all_seeds   = sorted(f.keys())[::reduced_batch]
+        first_group = f[all_seeds[0]]
+
+        data_shape  = first_group["data"].shape           # (T, X[,Y], v)
+        dim         = len(data_shape) - 2                 # 1-D or 2-D spatial
+        T_full      = data_shape[0]
+
+        grid_x = first_group["grid"]["x"][()]
+        grid_t = first_group["grid"]["t"][()]
+        nt     = T_full // reduced_resolution_t
+
+        if dim == 1:
+            x = torch.tensor(grid_x, dtype=torch.float)
+            t = torch.tensor(grid_t[:T_full], dtype=torch.float)
+            X, T = torch.meshgrid(x, t, indexing="ij")
+        else:                                            # 2-D
+            grid_y = first_group["grid"]["y"][()]
+            x  = torch.tensor(grid_x, dtype=torch.float)
+            y  = torch.tensor(grid_y, dtype=torch.float)
+            t  = torch.tensor(grid_t[:T_full], dtype=torch.float)
+            X, Y, T = torch.meshgrid(x, y, t, indexing="ij")
+
+    # ---------------  load every seed into memory ------------------
+    x_list, y_list = [], []
+    with h5py.File(file_path, "r") as f:
+        for seed in all_seeds:
+            dat = torch.tensor(f[seed]["data"][()], dtype=torch.float)  # (T, X[,Y], v)
+            # → [X[,Y], T, v]
+            perm = list(range(1, len(dat.shape)-1)) + [0, len(dat.shape)-1]
+            dat  = dat.permute(*perm)
+
+            if dim == 1:
+                dat = dat[::reduced_resolution, ::reduced_resolution_t]          # [X//r, T//rt, v]
+            else:
+                dat = dat[
+                    ::reduced_resolution,
+                    ::reduced_resolution,
+                    ::reduced_resolution_t,
+                ]                                                                 # [X//r, Y//r, T//rt, v]
+
+            x_list.append(dat[..., :initial_step, :])   # input slice
+            y_list.append(dat)                         # full trajectory
+
+    x_all = torch.stack(x_list).squeeze(-1)   # [N_seeds, spatial..., initial_step, v]
+    y_all = torch.stack(y_list).squeeze(-1)    # [N_seeds, spatial..., T//rt, v]
+
+    # ---------------  train / test split ---------------------------
+    N        = x_all.shape[0]
+    split    = int(N * (1 - test_ratio))
+    x_train, y_train = x_all[:split], y_all[:split]
+    x_test,  y_test  = x_all[split:], y_all[split:]
+
+    train_loader = DataLoader(
+        TensorDataset(x_train, y_train), batch_size=batch_size, shuffle=True
+    )
+    test_loader = DataLoader(
+        TensorDataset(x_test, y_test),  batch_size=batch_size, shuffle=False, drop_last=False
+    )
 
     return x_train, x_test, y_test, train_loader, test_loader
 

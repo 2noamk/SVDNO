@@ -5,8 +5,8 @@ import sys
 sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
 from train_model import build_and_train_model
-from read_data import read_dr_data
-from svd1d import SVD1d, MLP1D
+from read_data import read_mult_data
+from svd2d import SVD2d, MLP2D
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -21,22 +21,24 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/SiNO/data/darcy/2D_DarcyFlow_beta1_0_Train.hdf5"
+data_path  = "/u/noamkoren/SiNO/data/sw2/sw2.hdf5"
+data_name = 'sw'
 
-batch_size = 16
+batch_size = 50
 learning_rate = 0.001
-epochs = 1
+epochs = 500
 step_size = 100
 gamma = 0.5
 
 grid_range = 1
-in_channel = 3   # (a(x, y), x, t) for this case
-grid_size = 256
+in_channel = 3   # (a(x, y), x, y, t) for this case
+grid_size_x = 128
+grid_size_y = 128
+grid_size = (grid_size_x, grid_size_y)
 in_dim = 1
 out_dim = 101
 
-data_name = 'df'
-model_class = SVD1d
+model_class = SVD2d
 loss_type = 'l2'
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 random_seed = 0
@@ -54,7 +56,7 @@ H = args.H
 lifting_dim = args.lifting_dim
 
 
-x_train, x_test, y_test, train_loader, test_loader = read_dr_data(
+x_train, x_test, y_test, train_loader, test_loader = read_mult_data(
     file_path=data_path, 
     batch_size=batch_size,
     initial_step=1,
@@ -62,9 +64,17 @@ x_train, x_test, y_test, train_loader, test_loader = read_dr_data(
     reduced_resolution_t=1,
     reduced_batch=1,
     test_ratio=0.1)
-
+    
+    
 ntrain=x_train.shape[0]
 ntest=x_test.shape[0]
+
+grid_size=(x_test.shape[1], x_test.shape[2])  # Assuming square grid for 2D data
+
+in_dim=x_test.shape[-1]
+out_dim=y_test.shape[-1]
+
+print(x_train.shape, x_test.shape, y_test.shape)
 
 build_and_train_model(
     data_name=data_name,
@@ -90,13 +100,13 @@ build_and_train_model(
     device=device,
     loss_type=loss_type,
     y_normalizer=None,
-    mlp_type=MLP1D,
+    mlp_type=MLP2D,
     in_dim=in_dim, 
     out_dim=out_dim,
     random_seed=random_seed
 )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/df.txt python -u /u/noamkoren/SiNO/df/svd1d_df.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/ch.txt python -u /u/noamkoren/SiNO/cahn_hilliard/svd1d_ch.py
 
 """
