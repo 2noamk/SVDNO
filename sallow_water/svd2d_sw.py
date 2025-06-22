@@ -26,7 +26,7 @@ data_name = 'sw'
 
 batch_size = 50
 learning_rate = 0.001
-epochs = 500
+epochs = 200 # 200 ?
 step_size = 100
 gamma = 0.5
 

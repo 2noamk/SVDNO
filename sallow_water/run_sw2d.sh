@@ -1,7 +1,7 @@
 #!/bin/bash
 mkdir -p /u/noamkoren/SiNO/log_files
 
-for i in 3 5 7 9; do
+for i in 4 6 8; do #3 5 7 9
   for l in 2 4 6; do
     for k_exp in 5 7; do
       for j_exp in 5 7; do

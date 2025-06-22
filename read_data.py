@@ -433,6 +433,7 @@ def read_single_data(
 
     return x_train, x_test, y_test, train_loader, test_loader
 
+
 def read_mult_data(
     file_path: str,
     batch_size: int       = 50,
