@@ -38,7 +38,6 @@ out_dim = 101
 
 model_class = SVD1d
 loss_type = 'l2'
-device = 'cuda' if torch.cuda.is_available() else 'cpu'
 random_seed = 0
 
 parser = argparse.ArgumentParser()
@@ -57,7 +56,7 @@ lifting_dim = args.lifting_dim
 x_train, x_test, y_test, train_loader, test_loader = read_single_data(
     file_path=data_path, 
     batch_size=batch_size,
-    initial_step=1,
+    initial_step=10,
     reduced_resolution=4,
     reduced_resolution_t=1,
     reduced_batch=1,
@@ -67,6 +66,7 @@ ntrain=x_train.shape[0]
 ntest=x_test.shape[0]
 grid_size=x_test.shape[1]
 print(x_train.shape, x_test.shape, y_test.shape)
+
 build_and_train_model(
     data_name=data_name,
     model_class=model_class,
