@@ -17,3 +17,4 @@
 *.bin
 baselines/Geo-FNO
 data/ds/*.tar.gz
+data/
