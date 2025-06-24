@@ -16,3 +16,4 @@
 *.hdf5
 *.bin
 baselines/Geo-FNO
+data/ds/*.tar.gz
