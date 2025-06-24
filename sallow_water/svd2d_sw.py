@@ -24,9 +24,9 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 data_path  = "/u/noamkoren/SiNO/data/sw2/sw2.hdf5"
 data_name = 'sw'
 
-batch_size = 50
+batch_size = 10
 learning_rate = 0.001
-epochs = 200 # 200 ?
+epochs = 200
 step_size = 100
 gamma = 0.5
 

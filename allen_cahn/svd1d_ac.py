@@ -58,7 +58,7 @@ x_train, x_test, y_test, train_loader, test_loader = read_single_data(
     file_path=data_path, 
     batch_size=batch_size,
     initial_step=1,
-    reduced_resolution=1,
+    reduced_resolution=4,
     reduced_resolution_t=1,
     reduced_batch=1,
     test_ratio=0.1)
@@ -98,6 +98,6 @@ build_and_train_model(
 )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/df.txt python -u /u/noamkoren/SiNO/df/svd1d_df.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/ac.txt python -u /u/noamkoren/SiNO/allen_cahn/svd1d_ac.py
 
 """
