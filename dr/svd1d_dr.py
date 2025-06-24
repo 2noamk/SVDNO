@@ -26,7 +26,7 @@ data_name = 'ReacDiff'
 
 batch_size = 50
 learning_rate = 0.001
-epochs = 200
+epochs = 500
 step_size = 100
 gamma = 0.5
 
