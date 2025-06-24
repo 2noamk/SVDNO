@@ -8,7 +8,7 @@ for filename in os.listdir(log_dir):
         try:
             with open(file_path, 'r') as f:
                 content = f.read()
-            # if "sw2" in filename: #"darcy" in filename or "ns" in filename or 
+            # if "sw2" or "dr1" in filename: #"darcy" in filename or "ns" in filename or 
             #     os.remove(file_path)
             #     print(f"Deleted: {filename}")
             if "Successfully completed." in content:
