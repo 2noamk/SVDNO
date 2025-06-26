@@ -5,7 +5,7 @@ import sys
 sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
 from train_model import build_and_train_model
-from read_data import read_single_data
+from read_data import read_mult_data
 from svd1d import SVD1d, MLP1D
 
 random_seed = 0
@@ -21,12 +21,12 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path  = "/u/noamkoren/SiNO/data/ds/1D_diff-sorp_NA_NA.h5"
+data_path  = "/u/noamkoren/SiNO/data/ds/ds.hdf5"
 data_name = 'ReacSorp'
 
 batch_size = 50
 learning_rate = 0.001
-epochs = 500
+epochs = 1
 step_size = 100
 gamma = 0.5
 
@@ -54,7 +54,7 @@ H = args.H
 lifting_dim = args.lifting_dim
 
 
-x_train, x_test, y_test, train_loader, test_loader = read_single_data(
+x_train, x_test, y_test, train_loader, test_loader = read_mult_data(
     file_path=data_path, 
     batch_size=50,
     initial_step=1,

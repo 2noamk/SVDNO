@@ -8,17 +8,18 @@ import numpy as np
 import os
 import sys
 import h5py
-
+from loss import pde_loss
 from timeit import default_timer
 
 sys.path.append('/u/noamkoren/SiNO/')
 from utils import LpLoss
 from utils import MatReader, UnitGaussianNormalizer
 
-def train_and_test(model, train_loader, test_loader, 
+def train_and_test(model, train_loader, test_loader,
                    ntrain, ntest, epochs, batch_size,
                    learning_rate, step_size, gamma, grid_size, in_dim=1, out_dim=0,
-                   loss_type='l2', device='cuda'):
+                   loss_type='l2', pino=False, scenario="", reduced_resolution=1, reduced_resolution_t=4,
+                   device='cuda'):
     
 
         
@@ -67,7 +68,9 @@ def train_and_test(model, train_loader, test_loader,
             bs = out.shape[0]
             mse = F.mse_loss(out.view(bs, -1), y.view(bs, -1))
             l2 = myloss(out.view(bs, -1), y.view(bs, -1))
-
+            if pino:
+                ic_loss, f_loss = pde_loss(out, x, y, scenario, reduced_resolution, reduced_resolution_t, grid)
+                l2 = 10.0*l2 + 2.0*ic_loss +1.0*f_loss
             # uni = torch.eye(gramm_phi.size()[1]).to(device)
             # gramm_phi = batch, num_eig, num_eig
             # orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
@@ -198,7 +201,97 @@ def read_single_data(
 
     return x_train, x_test, y_test, train_loader, test_loader
 
-def read_mult_data(
+def read_mult_data_ds(
+    file_path: str,
+    batch_size: int       = 50,
+    initial_step: int     = 1,
+    reduced_resolution: int      = 1,
+    reduced_resolution_t: int    = 1,
+    reduced_batch: int    = 1,
+    test_ratio: float     = 0.1,
+):
+    
+    sub = reduced_resolution
+    sub_t = reduced_resolution_t
+
+    with h5py.File(file_path, "r") as f:
+        all_seeds   = sorted(f.keys())[::reduced_batch]
+        first_group = f[all_seeds[0]]
+
+        data_shape  = first_group["data"].shape           # (T, X[,Y], v)
+        dim         = len(data_shape) - 2                 # 1-D or 2-D spatial
+        T_full      = data_shape[0]
+
+        grid_x = first_group["grid"]["x"][()]
+        grid_t = first_group["grid"]["t"][()]
+        nt     = T_full // reduced_resolution_t
+
+        if dim == 1:
+            x = torch.tensor(grid_x, dtype=torch.float)
+            t = torch.tensor(grid_t[:T_full], dtype=torch.float)
+            X, T = torch.meshgrid(x, t, indexing="ij")
+            grid = torch.stack((X,T),axis=-1)
+            grid = grid[::sub,::sub_t]
+            x = torch.tensor(grid_x, dtype=torch.float)[::sub]          # (X',)
+            grid = x.unsqueeze(-1)                                      # (X', 1)
+
+            # שכפול לכל הדגימות ➜ (N, X', 1)
+            grid_all = grid.unsqueeze(0).repeat(len(all_seeds), 1, 1)
+        else:                                            # 2-D
+            grid_y = first_group["grid"]["y"][()]
+            x  = torch.tensor(grid_x, dtype=torch.float)
+            y  = torch.tensor(grid_y, dtype=torch.float)
+            t  = torch.tensor(grid_t[:T_full], dtype=torch.float)
+            X, Y, T = torch.meshgrid(x, y, t, indexing="ij")
+            grid = torch.stack((X,Y,T),axis=-1)
+            grid = grid[::sub,::sub,::sub_t]
+            
+            Xv, Yv = torch.meshgrid(x[::sub], y[::sub], indexing="ij")   # (X', Y')
+            grid = torch.stack((Xv, Yv), dim=-1)
+
+    x_list, y_list = [], []
+    with h5py.File(file_path, "r") as f:
+        for seed in all_seeds:
+            dat = torch.tensor(f[seed]["data"][()], dtype=torch.float)  # (T, X[,Y], v)
+            # → [X[,Y], T, v]
+            perm = list(range(1, len(dat.shape)-1)) + [0, len(dat.shape)-1]
+            dat  = dat.permute(*perm)
+
+            if dim == 1:
+                dat = dat[::reduced_resolution, ::reduced_resolution_t]          # [X//r, T//rt, v]
+            else:
+                dat = dat[
+                    ::reduced_resolution,
+                    ::reduced_resolution,
+                    ::reduced_resolution_t,
+                ]                                                                 # [X//r, Y//r, T//rt, v]
+
+            x_list.append(dat[..., :initial_step, :])   # input slice
+            y_list.append(dat)                         # full trajectory
+
+    x_all = torch.stack(x_list).squeeze(-1)   # [N_seeds, spatial..., initial_step, v]
+    y_all = torch.stack(y_list).squeeze(-1)    # [N_seeds, spatial..., T//rt, v]
+
+    N        = x_all.shape[0]
+    split    = int(N * (1 - test_ratio))
+    x_train, y_train = x_all[:split], y_all[:split]
+    x_test,  y_test  = x_all[split:], y_all[split:]
+    
+  
+    # grid_all = grid.unsqueeze(0).repeat(N, 1, 1, 1)
+    grid_train, grid_test = grid_all[:split], grid_all[split:]
+    print(f"Data loaded: {N},x_train: {x_train.shape} grid : {grid.shape}, grid_all: {grid_all.shape}, grid_train: {grid_train.shape}")
+
+    train_loader = DataLoader(
+        TensorDataset(x_train, y_train, grid_train), batch_size=batch_size, shuffle=True
+    )
+    test_loader = DataLoader(
+        TensorDataset(x_test, y_test, grid_test),  batch_size=batch_size, shuffle=False, drop_last=False
+    )
+
+    return x_train, x_test, y_test, train_loader, test_loader
+
+def read_mult_data_sw(
     file_path: str,
     batch_size: int       = 50,
     initial_step: int     = 1,

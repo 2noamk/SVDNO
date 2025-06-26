@@ -11,8 +11,10 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SiNO/baselines")
-from uno import *
+sys.path.append("/u/noamkoren/SiNO/baselines/fno/")
+sys.path.append("/u/noamkoren/SiNO/baselines/")
+from fno import *
+from train_func import *
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -25,8 +27,11 @@ device = ('cuda' if torch.cuda.is_available() else 'cpu')
 import os
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
-data_path  = "/u/noamkoren/SiNO/data/dr/ReacDiff_Nu0.5_Rho1.0.hdf5"
-data_name = 'ReacDiff'
+
+data_name = 'burgers'
+data_path = '/u/noamkoren/SiNO/data/burgers/burgers_data_R10.mat'
+ntrain = 1000
+ntest = 100
 
 batch_size = 50
 learning_rate = 0.001
@@ -34,31 +39,33 @@ epochs = 500
 step_size = 100
 gamma = 0.5
 
+sub = 2**3       # subsampling rate
+grid_size = 2**13 // sub # total grid size divided by the subsampling rate
 grid_range = 1
-in_channel = 2   # (a(x, y), x, t) for this case
-grid_size = 256
-in_dim = 1
-out_dim = 101
-loss_type = 'l2'
-initial_step=1
-reduced_resolution=4
+in_channel = 2   # (a(x), x) for this case
+out_dim=1
+pino=True
+scenario='1D_Burgers'
+
+in_dim=1
+loss_type='l2'
+reduced_resolution=1
 reduced_resolution_t=1
+initial_step=1
 
-x_train, x_test, y_test, train_loader, test_loader = read_single_data(
-    file_path=data_path, 
+x_test, y_test, train_loader, test_loader = read_burgers_data(
+    data_path=data_path, 
+    ntrain=ntrain, 
+    ntest=ntest, 
+    sub=sub,
     batch_size=batch_size,
-    initial_step=initial_step,
-    reduced_resolution=reduced_resolution,
-    reduced_resolution_t=reduced_resolution_t,
-    reduced_batch=1,
-    test_ratio=0.1)
+    grid_size=grid_size)
 
-ntrain=x_train.shape[0]
+
 ntest=x_test.shape[0]
 grid_size=x_test.shape[1]
-print(x_train.shape, x_test.shape, y_test.shape)
 
-model = UNO1d(in_channels=in_channel, out_channels=out_dim, width=20, pad=9, factor=1, initial_step=initial_step).to(device)
+model = FNO1d(in_channels=in_channel, out_channels=out_dim,  modes=16, width=64, initial_step=initial_step).to(device)
 
     
 last_test_loss = train_and_test(
@@ -76,7 +83,11 @@ last_test_loss = train_and_test(
     out_dim=out_dim,
     loss_type=loss_type,
     grid_size=grid_size,
-    device=device,
+    device=device, 
+    pino=pino, 
+    scenario=scenario, 
+    reduced_resolution=reduced_resolution, 
+    reduced_resolution_t=reduced_resolution_t
     )
 
 torch.cuda.empty_cache()
@@ -84,5 +95,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/dr1_uno.txt python -u /u/noamkoren/SiNO/dr/uno1d_dr.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/baselines/fno/bur_pino.txt python -u /u/noamkoren/SiNO/burgers/pino1d_Burgers.py
 """

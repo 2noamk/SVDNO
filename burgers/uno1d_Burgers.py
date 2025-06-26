@@ -11,7 +11,7 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SiNO/baselines")
+sys.path.append("/u/noamkoren/SiNO/baselines/uno/")
 from uno import *
 
 random_seed = 0
@@ -43,37 +43,6 @@ grid_range = 1
 in_channel = 2   # (a(x), x) for this case
 out_dim=1
 loss_type = 'l2'
-
-
-sys.path.append(f'/u/noamkoren/SiNO/')
-from utils import MatReader, UnitGaussianNormalizer
-def read_burgers_data(data_path, ntrain, ntest, sub, batch_size, grid_size):
-    dataloader = MatReader(data_path)
-    x_data = dataloader.read_field('a')[:,::sub] # x_data = [2048, grid_size]
-    y_data = dataloader.read_field('u')[:,::sub]
-
-    x_train = x_data[:ntrain,:]
-    y_train = y_data[:ntrain,:]
-    x_test = x_data[-ntest:,:]
-    y_test = y_data[-ntest:,:]
-
-    x_train = x_train[:, :, None]
-    x_test = x_test[:, :, None]
-    
-    gridx = torch.tensor(np.linspace(0, 1, grid_size), dtype=torch.float)   # (1024,)
-
-    grid_train = gridx.unsqueeze(-1).repeat(ntrain, 1, 1)   # (N, 1024, 1)
-    grid_test  = gridx.unsqueeze(-1).repeat(ntest,  1, 1)   # (N, 1024, 1)
-
-    print(grid_train.shape)   # torch.Size([ntrain, 1024, 1])
-
-    print(f"gridx shape: {gridx.shape}, grid_train shape: {grid_train.shape}, grid_test shape: {grid_test.shape}")
-
-    train_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_train, y_train, grid_train),
-                                            batch_size=batch_size, shuffle=True)
-    test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test, grid_test),
-                                            batch_size=batch_size, shuffle=False)
-    return x_test, y_test, train_loader, test_loader
 
 x_test, y_test, train_loader, test_loader = read_burgers_data(
     data_path=data_path, 
