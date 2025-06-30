@@ -154,36 +154,6 @@ class LSTM1D(nn.Module):
 
         return singular_functions, torch.abs(self.sigma), self.mu
 
-class TCN1D(nn.Module):
-    def __init__(self, in_channel, lifting_dim, num_eigenfunc, H, N_H, kernel_size=3):
-        super().__init__()
-        layers = []
-        for i in range(N_H):
-            dilation = 2 ** i
-            padding = (kernel_size - 1) * dilation
-            layers += [TemporalBlock(H if i else in_channel, H, kernel_size, 1, dilation, padding)]
-
-        self.network = nn.Sequential(*layers)
-        self.out_layer = nn.Conv1d(H, lifting_dim * num_eigenfunc, kernel_size=1)
-        self.lifting_dim = lifting_dim
-        self.num_eigenfunc = num_eigenfunc
-        self.mu = nn.Parameter(torch.tensor(0.0))
-        self.sigma = nn.Parameter(torch.tensor(1.0), requires_grad=True)
-
-
-    def forward(self, x):
-        ax = x[..., 1]  # shape (B, grid)
-        x = x.permute(0, 2, 1)  # (B, C, T)
-        x = self.network(x)
-        x = self.out_layer(x)
-        x = x.permute(0, 2, 1)  # (B, T, C)
-        x = x.view(x.shape[0], x.shape[1], self.lifting_dim, self.num_eigenfunc)
-        x = x.permute(0, 2, 3, 1)  # (B, d, l, T)
-        ax_tens = torch.einsum('bn,bdln->bdln', ax, torch.ones_like(x))
-        self.sigma.data.clamp_(min=1e-2)
-        x = x * torch.exp(-torch.square((ax_tens - self.mu) / self.sigma))
-        return x, torch.abs(self.sigma), self.mu
-
 class CONV1D(nn.Module):
     def __init__(self, in_channel, lifting_dim, num_eigenfunc, H, N_H, kernel_size=3):
         """

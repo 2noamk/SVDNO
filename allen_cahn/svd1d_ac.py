@@ -41,10 +41,10 @@ loss_type = 'l2'
 random_seed = 0
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--num_eigenfunc", type=int, default=5)
-parser.add_argument("--N_H", type=int, default=2)
-parser.add_argument("--H", type=int, default=5)
-parser.add_argument("--lifting_dim", type=int, default=5)
+parser.add_argument("--num_eigenfunc", type=int, default=7)
+parser.add_argument("--N_H", type=int, default=4)
+parser.add_argument("--H", type=int, default=32)
+parser.add_argument("--lifting_dim", type=int, default=128)
 args = parser.parse_args()
 
 num_eigenfunc = args.num_eigenfunc
@@ -56,7 +56,7 @@ lifting_dim = args.lifting_dim
 x_train, x_test, y_test, train_loader, test_loader = read_single_data(
     file_path=data_path, 
     batch_size=batch_size,
-    initial_step=10,
+    initial_step=1,
     reduced_resolution=4,
     reduced_resolution_t=1,
     reduced_batch=1,

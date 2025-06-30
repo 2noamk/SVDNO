@@ -44,8 +44,8 @@ random_seed = 0
 parser = argparse.ArgumentParser()
 parser.add_argument("--num_eigenfunc", type=int, default=5)
 parser.add_argument("--N_H", type=int, default=2)
-parser.add_argument("--H", type=int, default=5)
-parser.add_argument("--lifting_dim", type=int, default=5)
+parser.add_argument("--H", type=int, default=64)
+parser.add_argument("--lifting_dim", type=int, default=32)
 args = parser.parse_args()
 
 num_eigenfunc = args.num_eigenfunc

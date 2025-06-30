@@ -30,7 +30,8 @@ def already_ran(
     N_H,
     lifting_dim,
     learning_rate,
-    loss_type):
+    loss_type,
+    mlp_type):
     """
     Return True if an identical run (same hyper-parameters) already appears
     in the Excel log; False otherwise.
@@ -39,7 +40,7 @@ def already_ran(
         return False
 
     cols = ["num_eigenfunc", "H", "N_H",
-            "lifting_dim", "learning_rate", "loss_type"]
+            "lifting_dim", "learning_rate", "loss_type", "mlp_type"]
     df = pd.read_excel(excel_path, usecols=cols)
 
     mask = (
@@ -48,7 +49,8 @@ def already_ran(
         (df["N_H"] == N_H) &
         (df["lifting_dim"] == lifting_dim) &
         np.isclose(df["learning_rate"], learning_rate, atol=1e-8) &
-        (df["loss_type"] == loss_type)
+        (df["loss_type"] == loss_type) &
+        (df["mlp_type"] == mlp_type)
     )
     return mask.any()
 
@@ -136,6 +138,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
             batch_size = y.shape[0]
             optimizer.zero_grad()
             out, gramm_phi, gramm_psi = model(x)
+            
             if out_dim:
                 if isinstance(grid_size, int):
                     out = out.reshape(batch_size, grid_size, out_dim)
@@ -362,20 +365,21 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
                 ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
                 learning_rate, step_size, gamma, grid_size, in_channel, grid_range, mlp_type, in_dim=1, out_dim=0, device='cuda',
                 loss_type='l2', y_normalizer=None, random_seed=0, mno=False, no_orth=False):
-    
-    if already_ran(
-        excel_path = set_excel_path(data_name=data_name, mno=mno, no_orth=no_orth),
-        num_eigenfunc=num_eigenfunc,
-        H=H,
-        N_H=N_H,
-        lifting_dim=lifting_dim,
-        learning_rate=learning_rate,
-        loss_type=loss_type):
-        print(
-            f"Configuration already executed:\n"
-            f"Exiting without training."
-        )
-        return
+    if not no_orth:
+        if already_ran(
+            excel_path = set_excel_path(data_name=data_name, mno=mno, no_orth=no_orth),
+            num_eigenfunc=num_eigenfunc,
+            H=H,
+            N_H=N_H,
+            lifting_dim=lifting_dim,
+            learning_rate=learning_rate,
+            loss_type=loss_type,
+            mlp_type=mlp_type):
+            print(
+                f"Configuration already executed:\n"
+                f"Exiting without training."
+            )
+            return
     
     model = model_class(
         in_channel=in_channel,

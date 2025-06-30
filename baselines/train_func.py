@@ -8,12 +8,13 @@ import numpy as np
 import os
 import sys
 import h5py
-from loss import pde_loss
 from timeit import default_timer
 
 sys.path.append('/u/noamkoren/SiNO/')
 from utils import LpLoss
 from utils import MatReader, UnitGaussianNormalizer
+sys.path.append('/u/noamkoren/SiNO/baselines/fno/')
+from loss import pde_loss
 
 def train_and_test(model, train_loader, test_loader,
                    ntrain, ntest, epochs, batch_size,

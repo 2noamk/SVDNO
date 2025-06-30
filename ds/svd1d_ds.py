@@ -26,7 +26,7 @@ data_name = 'ReacSorp'
 
 batch_size = 50
 learning_rate = 0.001
-epochs = 1
+epochs = 500
 step_size = 100
 gamma = 0.5
 
@@ -42,10 +42,10 @@ device = 'cuda' if torch.cuda.is_available() else 'cpu'
 random_seed = 0
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--num_eigenfunc", type=int, default=5)
-parser.add_argument("--N_H", type=int, default=2)
-parser.add_argument("--H", type=int, default=5)
-parser.add_argument("--lifting_dim", type=int, default=5)
+parser.add_argument("--num_eigenfunc", type=int, default=9)
+parser.add_argument("--N_H", type=int, default=6)
+parser.add_argument("--H", type=int, default=32)
+parser.add_argument("--lifting_dim", type=int, default=128)
 args = parser.parse_args()
 
 num_eigenfunc = args.num_eigenfunc
@@ -99,6 +99,6 @@ build_and_train_model(
 )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/dr.txt python -u /u/noamkoren/SiNO/dr/svd1d_dr.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/ds.txt python -u /u/noamkoren/SiNO/ds/svd1d_ds.py
 
 """

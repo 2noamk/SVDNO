@@ -9,7 +9,7 @@ from svd1d import MLP1D, compute_gram_matrix_1d, KernelOperator1D
 
 class MNO1d(nn.Module):
     def __init__(self, in_channel, num_eigenfunc, H, N_H, lifting_dim, grid_range, grid_size, 
-                 kernel_layers=4, out_dim=0, device='cuda'):
+                 kernel_layers=4, out_dim=0, mlp_type=None, device='cuda'):
         super(MNO1d, self).__init__()
 
         self.grid_range = grid_range 
@@ -23,7 +23,7 @@ class MNO1d(nn.Module):
         
         self.lift  = nn.Linear(2, lifting_dim) # input channel is 2: (x, a(x))
         self.fc1 = nn.Linear(lifting_dim, 2*lifting_dim)
-        self.fc2 = nn.Linear(2*lifting_dim, 1)
+        self.fc2 = nn.Linear(2*lifting_dim, out_dim)
 
     def forward(self, a, x_res=100, ax_res=100, n_sigma=2):
         # a = (batch_size, grid_size, 1)

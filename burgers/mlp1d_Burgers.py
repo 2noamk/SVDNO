@@ -1,0 +1,93 @@
+# coding=utf-8
+import torch
+import numpy as np
+import os
+import sys
+
+sys.path.append("/u/noamkoren/SiNO/baselines/mlp/")
+sys.path.append("/u/noamkoren/SiNO/baselines/")
+from mlp1d import *
+from train_func import *
+
+random_seed = 0
+torch.manual_seed(random_seed)
+np.random.seed(random_seed)
+import random
+random.seed(random_seed)
+if torch.cuda.is_available():
+    torch.cuda.manual_seed_all(random_seed)
+device = ('cuda' if torch.cuda.is_available() else 'cpu')
+import os
+os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+
+
+data_name = 'burgers'
+data_path = '/u/noamkoren/SiNO/data/burgers/burgers_data_R10.mat'
+ntrain = 1000
+ntest = 100
+
+batch_size = 6
+learning_rate = 0.001
+epochs = 500
+step_size = 100
+gamma = 0.5
+
+sub = 2**3       # subsampling rate
+grid_size = 2**13 // sub # total grid size divided by the subsampling rate
+grid_range = 1
+in_channel = 2   # (a(x), x) for this case
+out_dim=1
+pino=True
+scenario='1D_Burgers'
+
+in_dim=1
+loss_type='l2'
+reduced_resolution=1
+reduced_resolution_t=1
+initial_step=1
+
+lifting_dim=64
+
+x_test, y_test, train_loader, test_loader = read_burgers_data(
+    data_path=data_path, 
+    ntrain=ntrain, 
+    ntest=ntest, 
+    sub=sub,
+    batch_size=batch_size,
+    grid_size=grid_size)
+
+
+ntest=x_test.shape[0]
+grid_size=x_test.shape[1]
+
+model = MLP1d(lifting_dim, grid_range, grid_size, 
+                 kernel_layers=4, out_dim=out_dim, device=device).to(device)
+
+    
+last_test_loss = train_and_test(
+    model=model, 
+    train_loader=train_loader,
+    test_loader=test_loader, 
+    ntrain=ntrain, 
+    ntest=ntest, 
+    epochs=epochs,
+    batch_size=batch_size,
+    learning_rate=learning_rate,
+    step_size=step_size, 
+    gamma=gamma, 
+    in_dim=in_dim,
+    out_dim=out_dim,
+    loss_type=loss_type,
+    grid_size=grid_size,
+    device=device, 
+    reduced_resolution=reduced_resolution, 
+    reduced_resolution_t=reduced_resolution_t
+    )
+
+torch.cuda.empty_cache()
+
+
+
+"""
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/baselines/mlp/bur_mlp.txt python -u /u/noamkoren/SiNO/burgers/mlp1d_Burgers.py
+"""
