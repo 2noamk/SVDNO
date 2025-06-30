@@ -133,7 +133,6 @@ class FNO1d(nn.Module):
         x = self.fc2(x)
         return x.unsqueeze(-2)
 
-
 class SpectralConv2d_fast(nn.Module):
     def __init__(self, in_channels, out_channels, modes1, modes2):
         super(SpectralConv2d_fast, self).__init__()
@@ -244,7 +243,6 @@ class FNO2d(nn.Module):
         
         return x.unsqueeze(-2)
     
-
 class SpectralConv3d(nn.Module):
     def __init__(self, in_channels, out_channels, modes1, modes2, modes3):
         super(SpectralConv3d, self).__init__()

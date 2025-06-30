@@ -81,8 +81,6 @@ last_test_loss = train_and_test(
     loss_type=loss_type,
     grid_size=grid_size,
     device=device, 
-    pino=pino, 
-    scenario=scenario, 
     reduced_resolution=reduced_resolution, 
     reduced_resolution_t=reduced_resolution_t
     )
