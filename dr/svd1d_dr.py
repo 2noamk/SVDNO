@@ -6,7 +6,7 @@ sys.path.append('/u/noamkoren/SiNO/')
 from utils import *
 from train_model import build_and_train_model
 from read_data import read_single_data
-from svd1d import SVD1d, MLP1D
+from svd1d import SVD1d, LSTM1D
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -37,9 +37,9 @@ in_dim = 1
 out_dim = 101
 
 model_class = SVD1d
+mlp_type = LSTM1D
 loss_type = 'l2'
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
-random_seed = 0
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--num_eigenfunc", type=int, default=8)
@@ -92,13 +92,13 @@ build_and_train_model(
     device=device,
     loss_type=loss_type,
     y_normalizer=None,
-    mlp_type=MLP1D,
+    mlp_type=mlp_type,
     in_dim=in_dim, 
     out_dim=out_dim,
     random_seed=random_seed
 )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/dr.txt python -u /u/noamkoren/SiNO/dr/svd1d_dr.py
+bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/dr.txt python -u /u/noamkoren/SiNO/dr/svd1d_dr.py
 
 """

@@ -126,7 +126,7 @@ class KernelOperator2D(nn.Module):
 """The full model"""
 class MLP2d(nn.Module):
     def __init__(self, in_channel, lifting_dim, grid_range, grid_size, 
-                 kernel_layers=4, out_dim=1, device='cuda'):
+                 kernel_layers=4, out_dim=1, mlp_type=None, device='cuda'):
         super(MLP2d, self).__init__()
         """
         SVD network generalized to 2D input grids

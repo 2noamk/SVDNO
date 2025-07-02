@@ -11,7 +11,7 @@ from svd2d import MLP2D, compute_gram_matrix_2d, KernelOperator2D
 """The full model"""
 class MNO2d(nn.Module):
     def __init__(self, in_channel, num_eigenfunc, H, N_H, lifting_dim, grid_range, grid_size, 
-                 kernel_layers=4, out_dim=0, device='cuda'):
+                 kernel_layers=4, out_dim=1, mlp_type=None, device='cuda'):
         super(MNO2d, self).__init__()
         """
         SVD network generalized to 2D input grids
@@ -37,7 +37,7 @@ class MNO2d(nn.Module):
         
         self.lift = nn.Linear(in_channel, lifting_dim)
         self.fc1 = nn.Linear(lifting_dim, 2 * lifting_dim)
-        self.fc2 = nn.Linear(2 * lifting_dim, 1)
+        self.fc2 = nn.Linear(2 * lifting_dim, out_dim)
 
     def forward(self, a):
         # a: (b, n, m, 1)

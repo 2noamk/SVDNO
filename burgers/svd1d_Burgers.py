@@ -5,7 +5,7 @@ import argparse
 sys.path.append('/u/noamkoren/SiNO/')
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_burgers_data
-from svd1d import SVD1d, MLP1D, MLPGELU1D, LSTM1D, CONV1D, TCN1D
+from svd1d import SVD1d, MLP1D, LSTM1D, CONV1D
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -30,6 +30,7 @@ learning_rate = 0.001
 epochs = 500
 step_size = 100   # weight-decay step size
 gamma = 0.5      # weight-decay rate
+out_dim = 1 
 
 num_eigenfunc = 3      
 H = 64           # hidden layer dimensionality
@@ -56,10 +57,8 @@ args = parser.parse_args()
 
 MLP_TYPES = {
     "mlp":  MLP1D,
-    "gelu": MLPGELU1D,
     "lstm": LSTM1D,
     "conv": CONV1D,
-    "tcn":  TCN1D,
 }
 
 mlp_type = MLP_TYPES[args.mlp_type]
@@ -83,7 +82,7 @@ build_and_train_model(
     ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
     epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  
     gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, mlp_type=mlp_type, device=device,
-    loss_type=loss_type, random_seed=random_seed
+    loss_type=loss_type, random_seed=random_seed, out_dim=out_dim
     )
 
 """

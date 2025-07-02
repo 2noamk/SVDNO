@@ -9,7 +9,6 @@ sys.path.append("/u/noamkoren/SiNO/baselines/")
 from mno1d import *
 from read_data import read_mult_data
 from train_model import build_and_train_model
-from svd1d import SVD1d, MLP1D, CONV1D
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -39,7 +38,6 @@ grid_size = 256
 in_dim = 1
 out_dim = 101
 
-model_class = SVD1d
 loss_type = 'l2'
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 random_seed = 0
@@ -87,7 +85,7 @@ mno = True
 
 
 build_and_train_model(
-    data_name=data_name, model_class=model_class, mlp_type=MLP1D,
+    data_name=data_name, model_class=model_class, mlp_type=None,
     x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader,
     ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, out_dim=out_dim,
     epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size,  

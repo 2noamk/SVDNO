@@ -8,7 +8,8 @@ from train_model import build_and_train_model
 from read_data import read_mult_data
 from svd2d import SVD2d, MLP2D
 
-random_seed = 0
+random_seed = 4
+
 torch.manual_seed(random_seed)
 np.random.seed(random_seed)
 import random
@@ -39,9 +40,9 @@ in_dim = 1
 out_dim = 101
 
 model_class = SVD2d
+mlp_type = MLP2D
 loss_type = 'l2'
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
-random_seed = 0
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--num_eigenfunc", type=int, default=4)
@@ -100,13 +101,13 @@ build_and_train_model(
     device=device,
     loss_type=loss_type,
     y_normalizer=None,
-    mlp_type=MLP2D,
+    mlp_type=mlp_type,
     in_dim=in_dim, 
     out_dim=out_dim,
     random_seed=random_seed
 )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/ch.txt python -u /u/noamkoren/SiNO/cahn_hilliard/svd1d_ch.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/sw.txt python -u /u/noamkoren/SiNO/sallow_water/svd2d_sw.py
 
 """

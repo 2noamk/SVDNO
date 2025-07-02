@@ -365,21 +365,21 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
                 ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
                 learning_rate, step_size, gamma, grid_size, in_channel, grid_range, mlp_type, in_dim=1, out_dim=0, device='cuda',
                 loss_type='l2', y_normalizer=None, random_seed=0, mno=False, no_orth=False):
-    if not no_orth:
-        if already_ran(
-            excel_path = set_excel_path(data_name=data_name, mno=mno, no_orth=no_orth),
-            num_eigenfunc=num_eigenfunc,
-            H=H,
-            N_H=N_H,
-            lifting_dim=lifting_dim,
-            learning_rate=learning_rate,
-            loss_type=loss_type,
-            mlp_type=mlp_type):
-            print(
-                f"Configuration already executed:\n"
-                f"Exiting without training."
-            )
-            return
+    # if not no_orth:
+    #     if already_ran(
+    #         excel_path = set_excel_path(data_name=data_name, mno=mno, no_orth=no_orth),
+    #         num_eigenfunc=num_eigenfunc,
+    #         H=H,
+    #         N_H=N_H,
+    #         lifting_dim=lifting_dim,
+    #         learning_rate=learning_rate,
+    #         loss_type=loss_type,
+    #         mlp_type=mlp_type):
+    #         print(
+    #             f"Configuration already executed:\n"
+    #             f"Exiting without training."
+    #         )
+    #         return
     
     model = model_class(
         in_channel=in_channel,

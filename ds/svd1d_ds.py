@@ -37,9 +37,9 @@ in_dim = 1
 out_dim = 101
 
 model_class = SVD1d
+mlp_type = MLP1D
 loss_type = 'l2'
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
-random_seed = 0
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--num_eigenfunc", type=int, default=9)
@@ -92,7 +92,7 @@ build_and_train_model(
     device=device,
     loss_type=loss_type,
     y_normalizer=None,
-    mlp_type=MLP1D,
+    mlp_type=mlp_type,
     in_dim=in_dim, 
     out_dim=out_dim,
     random_seed=random_seed

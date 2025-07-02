@@ -68,6 +68,11 @@ x_train, x_test, y_test, train_loader, test_loader = read_single_data(
 
 model_class = MNO1d
 
+ntrain=x_train.shape[0]
+ntest=x_test.shape[0]
+grid_size=x_test.shape[1]
+print(x_train.shape, x_test.shape, y_test.shape)
+
 mno = True
 
 

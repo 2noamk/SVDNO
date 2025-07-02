@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 mkdir -p /u/noamkoren/SiNO/log_files
 
-for i in {2..9}; do
-  for l in {2..9}; do
-    for k_exp in {5..9}; do
-      for j_exp in {5..9}; do
-        for mlp in gelu lstm conv; do
+for i in 2 3 5 7; do # {2..9}
+  for l in 6 7 8 9; do # {2..9}
+    for k_exp in 5 8; do #  {5..9}
+      for j_exp in 5 8; do # {5..9}
+        for mlp in conv; do #lstm
           k=$((1 << k_exp))   # H
           j=$((1 << j_exp))   # lifting_dim
 
