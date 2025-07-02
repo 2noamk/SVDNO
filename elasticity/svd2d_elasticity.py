@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_elasticity_data
@@ -21,7 +21,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/SiNO/data/elasticity/mesh/"
+data_path = "/u/noamkoren/SVDNO/data/elasticity/mesh/"
 
 ntrain = 1000
 ntest = 200

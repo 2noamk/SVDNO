@@ -2,10 +2,10 @@ import numpy as np
 import argparse
 import torch
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from utils import *
-sys.path.append("/u/noamkoren/SiNO/baselines/mno/")
-sys.path.append("/u/noamkoren/SiNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/mno/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/")
 from mno2d import *
 from read_data import read_darcy2d_data
 from train_model import build_and_train_model
@@ -23,7 +23,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/SiNO/data/darcy/2D_DarcyFlow_beta1.0_Train.hdf5"
+data_path = "/u/noamkoren/SVDNO/data/darcy/2D_DarcyFlow_beta1.0_Train.hdf5"
 
 batch_size = 16
 learning_rate = 0.001
@@ -96,6 +96,6 @@ build_and_train_model(
 )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/baselines/mno/darcy2d_mno.txt python -u /u/noamkoren/SiNO/darcy/mno2d_darcy_2d.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/mno/darcy2d_mno.txt python -u /u/noamkoren/SVDNO/darcy/mno2d_darcy_2d.py
 
 """

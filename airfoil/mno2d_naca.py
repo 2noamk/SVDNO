@@ -2,7 +2,7 @@ import numpy as np
 import torch
 
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from utils import *
 from train_model import build_and_train_model
 from read_data import read_naca_data
@@ -21,7 +21,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/SiNO/data/airfoil/"
+data_path = "/u/noamkoren/SVDNO/data/airfoil/"
 
 ntrain = 1000
 ntest = 200
@@ -76,5 +76,5 @@ build_and_train_model(
     )
 
 """
-bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 -o /u/noamkoren/SiNO/ablations/mno_airfoil.txt python -u /u/noamkoren/SiNO/airfoil/mno2d_naca.py
+bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 -o /u/noamkoren/SVDNO/ablations/mno_airfoil.txt python -u /u/noamkoren/SVDNO/airfoil/mno2d_naca.py
 """

@@ -3,8 +3,8 @@
 
 /home/noam.koren/multiTS/PDE/neural_operator/MNO/models/
 /home/noam.koren/multiTS/PDE/neural_operator/MNO/models_old/
-/u/noamkoren/SiNO/baselines/PDENNEval
-/u/noamkoren/SiNO/baselines/PINTO
+/u/noamkoren/SVDNO/baselines/PDENNEval
+/u/noamkoren/SVDNO/baselines/PINTO
 *.hdf5
 *model
 *.png
@@ -17,4 +17,4 @@
 *.hdf5
 *.bin
 *.tar.gz
-/u/noamkoren/SiNO/data
+/u/noamkoren/SVDNO/data

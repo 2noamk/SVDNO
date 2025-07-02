@@ -1,5 +1,5 @@
 #!/bin/bash
-mkdir -p /u/noamkoren/SiNO/log_files
+mkdir -p /u/noamkoren/SVDNO/log_files
 
 for i in 2 3 8; do
   for l in {2..5}; do
@@ -11,13 +11,13 @@ for i in 2 3 8; do
             j=$((1 << j_exp))
 
             gamma_idx=$(printf '%d' "$(echo "$gamma * 10" | bc -l)")
-            logfile="/u/noamkoren/SiNO/log_files/pipe${i}${l}${k}${j}${gamma_idx}${step_size}.txt"
+            logfile="/u/noamkoren/SVDNO/log_files/pipe${i}${l}${k}${j}${gamma_idx}${step_size}.txt"
             echo "Submitting job with num_eigenfunc=${i}, N_H=${l}, H=${k}, lifting_dim=${j}, gamma=${gamma_idx}, step_size=${step_size}"
             echo "${logfile}"
 
             bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 \
               -o "$logfile" \
-              python -u /u/noamkoren/SiNO/pipe/svd2d_pipe.py \
+              python -u /u/noamkoren/SVDNO/pipe/svd2d_pipe.py \
                 --gamma "$gamma_idx" \
                 --step_size "$step_size" \
                 --num_eigenfunc "$i" \

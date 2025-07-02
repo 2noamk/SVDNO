@@ -55,8 +55,8 @@ def parse_contents(path):
 
 
 def collect_all_logs(data):
-    logdir = "/u/noamkoren/SiNO/log_files"
-    out_xlsx = f"/u/noamkoren/SiNO/results/{data}_svd_log_mid.xlsx"
+    logdir = "/u/noamkoren/SVDNO/log_files"
+    out_xlsx = f"/u/noamkoren/SVDNO/results/{data}_svd_log_mid.xlsx"
     rows = []
     for path in glob.glob(f"{logdir}/{data}_*.txt"):
         fn = path.split("/")[-1]

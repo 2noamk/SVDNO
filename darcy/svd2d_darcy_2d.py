@@ -2,7 +2,7 @@ import numpy as np
 import argparse
 import torch
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_darcy2d_data
@@ -21,7 +21,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/SiNO/data/darcy/2D_DarcyFlow_beta1.0_Train.hdf5"
+data_path = "/u/noamkoren/SVDNO/data/darcy/2D_DarcyFlow_beta1.0_Train.hdf5"
 
 batch_size = 16
 learning_rate = 0.001
@@ -90,6 +90,6 @@ build_and_train_model(
 )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/darcy2d.txt python -u /u/noamkoren/SiNO/darcy/svd2d_darcy_2d.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/darcy2d.txt python -u /u/noamkoren/SVDNO/darcy/svd2d_darcy_2d.py
 
 """

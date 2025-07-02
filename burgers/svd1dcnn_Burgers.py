@@ -2,7 +2,7 @@ import numpy as np
 import torch
 import sys
 import argparse
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_burgers_data
 from svd1d import SVD1d, CONV1D
@@ -20,7 +20,7 @@ device = ('cuda' if torch.cuda.is_available() else 'cpu')
 
 """ Model configurations """
 data_name = 'burgers'
-data_path = '/u/noamkoren/SiNO/data/burgers/burgers_data_R10.mat'
+data_path = '/u/noamkoren/SVDNO/data/burgers/burgers_data_R10.mat'
 ntrain = 1000
 ntest = 100
 
@@ -83,5 +83,5 @@ build_and_train_model(
     )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/log_files/buregers_lstm.txt python -u /u/noamkoren/SiNO/burgers/svd1d_Burgers.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/log_files/buregers_lstm.txt python -u /u/noamkoren/SVDNO/burgers/svd1d_Burgers.py
 """

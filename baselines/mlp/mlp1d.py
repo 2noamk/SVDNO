@@ -10,7 +10,7 @@ from timeit import default_timer
 
 
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 
 
 """The kernel operator class, maps v_{t} to v_{t+1}"""

@@ -1,6 +1,6 @@
 import os
 
-log_dir = "/u/noamkoren/SiNO/log_files"
+log_dir = "/u/noamkoren/SVDNO/log_files"
 
 for filename in os.listdir(log_dir):
     if filename.endswith(".txt"):

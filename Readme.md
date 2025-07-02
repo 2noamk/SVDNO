@@ -5,7 +5,7 @@ Learning PDE solution operators via an explicit, trainable SVD kernel layer
 
 ## 🗺️ Repository layout
 ```text
-SiNO/
+SVDNO/
 ├── svd1d.py # 1-D core
 ├── svd2d.py # 2-D core
 ├── svd3d.py # 3-D core

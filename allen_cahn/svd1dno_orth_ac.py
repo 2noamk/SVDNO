@@ -2,7 +2,7 @@ import numpy as np
 import argparse
 import torch
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from utils import *
 from train_model import build_and_train_model
 from read_data import read_single_data
@@ -21,7 +21,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/SiNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5"
+data_path = "/u/noamkoren/SVDNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5"
 data_name = 'ac'
 
 batch_size = 50
@@ -101,6 +101,6 @@ build_and_train_model(
 )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/baselines/no_orth/no_orth_ac.txt python -u /u/noamkoren/SiNO/allen_cahn/svd1dno_orth_ac.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/no_orth/no_orth_ac.txt python -u /u/noamkoren/SVDNO/allen_cahn/svd1dno_orth_ac.py
 
 """

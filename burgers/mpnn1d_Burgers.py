@@ -11,7 +11,7 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SiNO/baselines/mpnn")
+sys.path.append("/u/noamkoren/SVDNO/baselines/mpnn")
 from mpnn import *
 from train_func_mpnn.py import *
 
@@ -28,7 +28,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 data_name = 'burgers'
-data_path = '/u/noamkoren/SiNO/data/burgers/burgers_data_R10.mat'
+data_path = '/u/noamkoren/SVDNO/data/burgers/burgers_data_R10.mat'
 ntrain = 1000
 ntest = 100
 
@@ -46,7 +46,7 @@ out_dim=1
 loss_type = 'l2'
 
 
-sys.path.append(f'/u/noamkoren/SiNO/')
+sys.path.append(f'/u/noamkoren/SVDNO/')
 
 x_test, y_test, train_loader, test_loader = read_burgers_data(
     data_path=data_path, 
@@ -95,5 +95,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/bur1_uno.txt python -u /u/noamkoren/SiNO/burgers/uno1d_Burgers.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/bur1_uno.txt python -u /u/noamkoren/SVDNO/burgers/uno1d_Burgers.py
 """

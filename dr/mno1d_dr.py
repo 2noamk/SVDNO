@@ -4,8 +4,8 @@ import numpy as np
 import os
 import sys
 
-sys.path.append("/u/noamkoren/SiNO/baselines/mno/")
-sys.path.append("/u/noamkoren/SiNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/mno/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/")
 from mno1d import *
 from read_data import read_single_data
 from train_model import build_and_train_model
@@ -23,7 +23,7 @@ import os
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
-data_path  = "/u/noamkoren/SiNO/data/dr/ReacDiff_Nu0.5_Rho1.0.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/dr/ReacDiff_Nu0.5_Rho1.0.hdf5"
 data_name = 'ReacDiff'
 
 batch_size = 50
@@ -84,5 +84,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 40G -n 32  -o /u/noamkoren/SiNO/baselines/mno/dr_mno.txt python -u /u/noamkoren/SiNO/dr/mno1d_dr.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 40G -n 32  -o /u/noamkoren/SVDNO/baselines/mno/dr_mno.txt python -u /u/noamkoren/SVDNO/dr/mno1d_dr.py
 """

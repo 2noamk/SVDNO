@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from utils import *
 from train_model import grid_search_tune_model, build_and_train_model
 from read_data import read_plasticity_data
@@ -22,7 +22,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/SiNO/data/plasticity/plas_N987_T20.mat"
+data_path = "/u/noamkoren/SVDNO/data/plasticity/plas_N987_T20.mat"
 N = 987
 ntrain = 900
 ntest = 80

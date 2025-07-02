@@ -4,7 +4,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 
 from svd2d import MLP2D, compute_gram_matrix_2d, KernelOperator2D
 

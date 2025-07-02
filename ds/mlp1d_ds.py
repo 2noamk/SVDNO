@@ -4,8 +4,8 @@ import numpy as np
 import os
 import sys
 
-sys.path.append("/u/noamkoren/SiNO/baselines/mlp/")
-sys.path.append("/u/noamkoren/SiNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/mlp/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/")
 from mlp1d import *
 from train_func import *
 
@@ -21,7 +21,7 @@ import os
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
-data_path  = "/u/noamkoren/SiNO/data/ds/ds.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/ds/ds.hdf5"
 data_name = 'ReacSorp'
 
 batch_size = 50
@@ -91,5 +91,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 40G -n 32  -o /u/noamkoren/SiNO/baselines/mlp/ds_mlp.txt python -u /u/noamkoren/SiNO/ds/mlp1d_ds.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 40G -n 32  -o /u/noamkoren/SVDNO/baselines/mlp/ds_mlp.txt python -u /u/noamkoren/SVDNO/ds/mlp1d_ds.py
 """

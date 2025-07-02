@@ -2,7 +2,7 @@ import numpy as np
 import argparse
 import torch
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from utils import *
 from train_model import build_and_train_model
 from read_data import read_mult_data
@@ -22,7 +22,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path  = "/u/noamkoren/SiNO/data/ds/ds.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/ds/ds.hdf5"
 data_name = 'ReacSorp'
 
 batch_size = 50
@@ -100,6 +100,6 @@ build_and_train_model(
 )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/baselines/lstm/lstm_ds.txt python -u /u/noamkoren/SiNO/ds/svd1dlstm_ds.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/lstm/lstm_ds.txt python -u /u/noamkoren/SVDNO/ds/svd1dlstm_ds.py
 
 """

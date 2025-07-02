@@ -5,7 +5,7 @@ import sys
 import h5py
 import os
 from torch.utils.data import TensorDataset, DataLoader
-sys.path.append(f'/u/noamkoren/SiNO/')
+sys.path.append(f'/u/noamkoren/SVDNO/')
 from utils import MatReader, UnitGaussianNormalizer
 
 
@@ -241,7 +241,7 @@ def read_navier_stokes_data(data_path, ntrain, ntest, sub, h, T_in, T, batch_siz
     return test_a, test_u, train_loader, test_loader, y_normalizer
   
 
-def read_darcy2d_data(data_path="/u/noamkoren/SiNO/data/darcy/2D_DarcyFlow_beta1_0_Train.hdf5", batch_size=16,
+def read_darcy2d_data(data_path="/u/noamkoren/SVDNO/data/darcy/2D_DarcyFlow_beta1_0_Train.hdf5", batch_size=16,
                       initial_step=1, reduced_resolution=1, reduced_resolution_t=1,
                       reduced_batch=1, test_ratio=0.1):
  
@@ -281,7 +281,7 @@ def read_darcy2d_data(data_path="/u/noamkoren/SiNO/data/darcy/2D_DarcyFlow_beta1
     return x_train, x_test, y_test, train_loader, test_loader
 
 
-def read_dr_data(file_path="/u/noamkoren/SiNO/data/df/ReacDiff_Nu0.5_Rho1.0.hdf5", 
+def read_dr_data(file_path="/u/noamkoren/SVDNO/data/df/ReacDiff_Nu0.5_Rho1.0.hdf5", 
                  batch_size=50,
                 initial_step=1,
                 reduced_resolution=1,
@@ -331,7 +331,7 @@ def read_dr_data(file_path="/u/noamkoren/SiNO/data/df/ReacDiff_Nu0.5_Rho1.0.hdf5
 
 
 def read_ds_data(
-    file_path="/u/noamkoren/SiNO/data/ds/1D_diff-sorp_NA_NA.h5",
+    file_path="/u/noamkoren/SVDNO/data/ds/1D_diff-sorp_NA_NA.h5",
     batch_size=50,
     initial_step=1,
     reduced_resolution=4,

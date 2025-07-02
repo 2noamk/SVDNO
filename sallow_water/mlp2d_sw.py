@@ -4,8 +4,8 @@ import numpy as np
 import os
 import sys
 
-sys.path.append("/u/noamkoren/SiNO/baselines/mlp/")
-sys.path.append("/u/noamkoren/SiNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/mlp/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/")
 from mlp2d import *
 from train_func import *
 
@@ -22,7 +22,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path  = "/u/noamkoren/SiNO/data/sw2/sw2.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/sw2/sw2.hdf5"
 data_name = 'sw'
 
 batch_size = 10
@@ -97,5 +97,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 40G -n 32  -o /u/noamkoren/SiNO/baselines/mlp/dr_mlp.txt python -u /u/noamkoren/SiNO/dr/mlp1d_dr.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 40G -n 32  -o /u/noamkoren/SVDNO/baselines/mlp/dr_mlp.txt python -u /u/noamkoren/SVDNO/dr/mlp1d_dr.py
 """

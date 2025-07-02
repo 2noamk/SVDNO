@@ -2,7 +2,7 @@ import numpy as np
 import argparse
 import torch
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from utils import *
 from train_model import build_and_train_model
 from read_data import read_mult_data
@@ -22,7 +22,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path  = "/u/noamkoren/SiNO/data/sw2/sw2.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/sw2/sw2.hdf5"
 data_name = 'sw'
 
 batch_size = 10
@@ -108,6 +108,6 @@ build_and_train_model(
 )
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/sw.txt python -u /u/noamkoren/SiNO/sallow_water/svd2d_sw.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/sw.txt python -u /u/noamkoren/SVDNO/sallow_water/svd2d_sw.py
 
 """

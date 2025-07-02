@@ -11,8 +11,8 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SiNO/baselines/fno/")
-sys.path.append("/u/noamkoren/SiNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/fno/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/")
 from fno import *
 from train_func import *
 
@@ -29,7 +29,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 data_name = 'burgers'
-data_path = '/u/noamkoren/SiNO/data/burgers/burgers_data_R10.mat'
+data_path = '/u/noamkoren/SVDNO/data/burgers/burgers_data_R10.mat'
 ntrain = 1000
 ntest = 100
 
@@ -95,5 +95,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/baselines/fno/bur_pino.txt python -u /u/noamkoren/SiNO/burgers/pino1d_Burgers.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/fno/bur_pino.txt python -u /u/noamkoren/SVDNO/burgers/pino1d_Burgers.py
 """

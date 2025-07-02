@@ -1,8 +1,8 @@
 #!/bin/bash
 data=plasticity
 dim=3
-log_dir="/u/noamkoren/SiNO/log_files"
-script_path="/u/noamkoren/SiNO/$data/svd${dim}d_$data.py"
+log_dir="/u/noamkoren/SVDNO/log_files"
+script_path="/u/noamkoren/SVDNO/$data/svd${dim}d_$data.py"
 
 for file in "$log_dir"/$data*.txt; do
   if (grep -q "Terminated" "$file" || grep -q "killed" "$file" ) && ! grep -q "Successfully completed" "$file"; then

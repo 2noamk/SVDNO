@@ -12,7 +12,7 @@ import h5py
 from timeit import default_timer
 
 
-sys.path.append("/u/noamkoren/SiNO/baselines")
+sys.path.append("/u/noamkoren/SVDNO/baselines")
 from uno import *
 
 random_seed = 0
@@ -29,7 +29,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path  = "/u/noamkoren/SiNO/data/sw2/sw2.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/sw2/sw2.hdf5"
 data_name = 'sw'
 
 batch_size = 10
@@ -91,5 +91,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/sw2_uno.txt python -u /u/noamkoren/SiNO/sallow_water/uno2d_sw.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/sw2_uno.txt python -u /u/noamkoren/SVDNO/sallow_water/uno2d_sw.py
 """

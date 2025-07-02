@@ -8,7 +8,7 @@ from torch.nn.parameter import Parameter
 from timeit import default_timer
 
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 """The MLP class, returns the eigenfunctions"""
 class MLP2D(nn.Module):
     def __init__(self, in_channel, lifting_dim, num_eigenfunc, H, N_H):

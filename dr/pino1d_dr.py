@@ -11,8 +11,8 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SiNO/baselines/fno/")
-sys.path.append("/u/noamkoren/SiNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/fno/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/")
 from fno import *
 from train_func import *
 
@@ -27,7 +27,7 @@ device = ('cuda' if torch.cuda.is_available() else 'cpu')
 import os
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
-data_path  = "/u/noamkoren/SiNO/data/dr/ReacDiff_Nu0.5_Rho1.0.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/dr/ReacDiff_Nu0.5_Rho1.0.hdf5"
 data_name = 'ReacDiff'
 
 batch_size = 50
@@ -93,5 +93,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/baselines/fno/dr1_pino.txt python -u /u/noamkoren/SiNO/dr/pino1d_dr.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/fno/dr1_pino.txt python -u /u/noamkoren/SVDNO/dr/pino1d_dr.py
 """

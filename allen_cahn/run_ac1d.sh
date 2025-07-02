@@ -1,5 +1,5 @@
 #!/bin/bash
-mkdir -p /u/noamkoren/SiNO/log_files
+mkdir -p /u/noamkoren/SVDNO/log_files
 
 for i in 6 8 9; do
   for l in 2 4 6; do
@@ -7,12 +7,12 @@ for i in 6 8 9; do
       for j_exp in 5 6 7; do
         k=$((1 << k_exp))
         j=$((1 << j_exp))
-        logfile="/u/noamkoren/SiNO/log_files/ac1_${i}_${l}_${k}_${j}.txt"
+        logfile="/u/noamkoren/SVDNO/log_files/ac1_${i}_${l}_${k}_${j}.txt"
         echo "Submitting job with num_eigenfunc=${i}, N_H=${l}, H=${k}, lifting_dim=${j}"
 
         bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 \
           -o "$logfile" \
-          python -u /u/noamkoren/SiNO/allen_cahn/svd1d_ac.py \
+          python -u /u/noamkoren/SVDNO/allen_cahn/svd1d_ac.py \
             --num_eigenfunc "$i" \
             --N_H "$l" \
             --H "$k" \

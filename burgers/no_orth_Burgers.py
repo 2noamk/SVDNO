@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from train_model import build_and_train_model
 from read_data import read_burgers_data
 from MNO.mno1d import MNO1d
@@ -35,5 +35,5 @@ if __name__ == "__main__":
         )
 
     """
-    bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/ablations/no_orth_burgers.txt python -u /u/noamkoren/SiNO/burgers/no_orth_Burgers.py
+    bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/ablations/no_orth_burgers.txt python -u /u/noamkoren/SVDNO/burgers/no_orth_Burgers.py
     """

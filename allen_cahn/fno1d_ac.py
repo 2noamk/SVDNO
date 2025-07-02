@@ -11,8 +11,8 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SiNO/baselines/fno/")
-sys.path.append("/u/noamkoren/SiNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/fno/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/")
 from fno import *
 from train_func import *
 
@@ -27,7 +27,7 @@ device = ('cuda' if torch.cuda.is_available() else 'cpu')
 import os
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
-data_path = "/u/noamkoren/SiNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5"
+data_path = "/u/noamkoren/SVDNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5"
 data_name = 'ac'
 
 batch_size = 50
@@ -90,5 +90,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/baselines/fno/ac1_fno.txt python -u /u/noamkoren/SiNO/allen_cahn/fno1d_ac.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/fno/ac1_fno.txt python -u /u/noamkoren/SVDNO/allen_cahn/fno1d_ac.py
 """

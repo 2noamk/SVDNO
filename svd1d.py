@@ -10,7 +10,7 @@ from timeit import default_timer
 
 
 import sys
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 
 """The MLP class, returns the eigenfunctions"""
 class MLPGELU1D(nn.Module):

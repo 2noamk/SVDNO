@@ -11,7 +11,7 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SiNO/baselines/uno/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/uno/")
 from uno import *
 
 random_seed = 0
@@ -27,7 +27,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 data_name = 'burgers'
-data_path = '/u/noamkoren/SiNO/data/burgers/burgers_data_R10.mat'
+data_path = '/u/noamkoren/SVDNO/data/burgers/burgers_data_R10.mat'
 ntrain = 1000
 ntest = 100
 
@@ -81,5 +81,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SiNO/bur1_uno.txt python -u /u/noamkoren/SiNO/burgers/uno1d_Burgers.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/bur1_uno.txt python -u /u/noamkoren/SVDNO/burgers/uno1d_Burgers.py
 """

@@ -4,8 +4,8 @@ import numpy as np
 import os
 import sys
 import argparse
-sys.path.append("/u/noamkoren/SiNO/baselines/mno/")
-sys.path.append("/u/noamkoren/SiNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/mno/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/")
 from mno1d import *
 from read_data import read_mult_data
 from train_model import build_and_train_model
@@ -23,7 +23,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path  = "/u/noamkoren/SiNO/data/ds/ds.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/ds/ds.hdf5"
 data_name = 'ReacSorp'
 
 batch_size = 50
@@ -97,5 +97,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 40G -n 32  -o /u/noamkoren/SiNO/baselines/mno/ds_mno.txt python -u /u/noamkoren/SiNO/ds/mno1d_ds.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 40G -n 32  -o /u/noamkoren/SVDNO/baselines/mno/ds_mno.txt python -u /u/noamkoren/SVDNO/ds/mno1d_ds.py
 """

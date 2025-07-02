@@ -11,7 +11,7 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append('/u/noamkoren/SiNO/')
+sys.path.append('/u/noamkoren/SVDNO/')
 from utils import LpLoss
 
 

@@ -2,7 +2,7 @@ import h5py
 import numpy as np
 from scipy.io import loadmat
 
-path = "/u/noamkoren/SiNO/data"
+path = "/u/noamkoren/SVDNO/data"
 def convert_burgers_data():
 
     # Load your data

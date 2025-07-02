@@ -16,11 +16,11 @@ from utils import LpLoss
 
 def set_excel_path(data_name, mno=False, no_orth=False):
     if mno:
-        excel_path = f"/u/noamkoren/SiNO/results/{data_name}_mno_log.xlsx"
+        excel_path = f"/u/noamkoren/SVDNO/results/{data_name}_mno_log.xlsx"
     elif no_orth:
-        excel_path = f"/u/noamkoren/SiNO/results/{data_name}_no_orth_log.xlsx"
+        excel_path = f"/u/noamkoren/SVDNO/results/{data_name}_no_orth_log.xlsx"
     else:
-        excel_path = f"/u/noamkoren/SiNO/results/{data_name}_svd_log.xlsx"
+        excel_path = f"/u/noamkoren/SVDNO/results/{data_name}_svd_log.xlsx"
     return excel_path
         
 def already_ran(

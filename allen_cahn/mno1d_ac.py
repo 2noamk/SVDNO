@@ -5,8 +5,8 @@ import os
 import sys
 import argparse
 
-sys.path.append("/u/noamkoren/SiNO/baselines/mno/")
-sys.path.append("/u/noamkoren/SiNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/mno/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/")
 from mno1d import *
 from read_data import read_single_data
 from train_model import build_and_train_model
@@ -25,7 +25,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path = "/u/noamkoren/SiNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5"
+data_path = "/u/noamkoren/SVDNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5"
 data_name = 'ac'
 
 batch_size = 50
@@ -89,5 +89,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 40G -n 32  -o /u/noamkoren/SiNO/baselines/mno/ac_mno.txt python -u /u/noamkoren/SiNO/allen_cahn/mno1d_ac.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 40G -n 32  -o /u/noamkoren/SVDNO/baselines/mno/ac_mno.txt python -u /u/noamkoren/SVDNO/allen_cahn/mno1d_ac.py
 """
