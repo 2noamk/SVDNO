@@ -11,6 +11,9 @@ for filename in os.listdir(log_dir):
             # if "burgers" or "dr1" in filename: #"darcy" in filename or "ns" in filename or 
             #     os.remove(file_path)
             #     print(f"Deleted: {filename}")
+            # if "exit" in content:
+            #     os.remove(file_path)
+            #     print(f"Deleted: {filename}")
             if "Successfully completed." in content:
                 os.remove(file_path)
                 print(f"Deleted: {filename}")

@@ -23,6 +23,8 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 """ Model configurations """
 data_path = "/u/noamkoren/SVDNO/data/darcy/2D_DarcyFlow_beta1.0_Train.hdf5"
 
+data_name = 'darcy_2d_'
+
 batch_size = 16
 learning_rate = 0.001
 epochs = 500
@@ -35,8 +37,6 @@ grid_size_x = 128
 grid_size_y = 128
 grid_size = (grid_size_x, grid_size_y)
 out_dim = 1
-
-data_name = 'darcy_2d_'
 model_class = SVD2d
 loss_type = 'l2'
 device = 'cuda' if torch.cuda.is_available() else 'cpu'

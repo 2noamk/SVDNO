@@ -137,7 +137,14 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
             """ x = batch, grid_size, 'in_dim', y = batch, grid_size, 'out_dim' """
             batch_size = y.shape[0]
             optimizer.zero_grad()
-            out, gramm_phi, gramm_psi = model(x)
+            
+            model_output = model(x)
+            if len(model_output) == 3:
+                orn_loss = True
+                out, gramm_phi, gramm_psi = model_output  
+            else: 
+                orn_loss = False
+                out = model_output
             
             if out_dim:
                 if isinstance(grid_size, int):
@@ -160,12 +167,15 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
             mse = F.mse_loss(out.view(bs, -1), y.view(bs, -1))
             l2 = myloss(out.view(bs, -1), y.view(bs, -1))
 
-            uni = torch.eye(gramm_phi.size()[1]).to(device)
-            # gramm_phi = batch, num_eig, num_eig
-            orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
-            orn_psi = torch.mean(((gramm_psi.to(device) - uni).flatten())**2)
-            orn_s = orn_phi + orn_psi
-            
+            if orn_loss:
+                uni = torch.eye(gramm_phi.size()[1]).to(device)
+                # gramm_phi = batch, num_eig, num_eig
+                orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
+                orn_psi = torch.mean(((gramm_psi.to(device) - uni).flatten())**2)
+                orn_s = orn_phi + orn_psi
+            else: 
+                orn_s = 0
+                
             if loss_type == 'l2':
                 l2_orn = l2 + orn_loss_weight * orn_s
                 l2_orn.backward()
@@ -189,7 +199,15 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
             for x, y in test_loader:
                 x, y = x.to(device), y.to(device)
                 batch_size = y.shape[0]
-                out, gramm_phi, gramm_psi = model(x)
+                
+                model_output = model(x)
+                if len(model_output) == 3:
+                    orn_loss = True
+                    out, gramm_phi, gramm_psi = model_output  
+                else: 
+                    orn_loss = False
+                    out = model_output
+
                 if out_dim:
                     if isinstance(grid_size, int):
                         out = out.reshape(batch_size, grid_size, out_dim)
@@ -207,10 +225,17 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
                 bs = out.shape[0]
                 tl2 = myloss(out.view(bs, -1), y.view(bs, -1)).item()
                 test_l2 += tl2
-                uni = torch.eye(gramm_phi.size()[1]).to(device)
-                orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
-                orn_psi = torch.mean(((gramm_psi.to(device) - uni).flatten())**2)
-                orn_s = orn_phi + orn_psi
+                
+                if orn_loss:
+                    uni = torch.eye(gramm_phi.size()[1]).to(device)
+                    orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
+                    orn_psi = torch.mean(((gramm_psi.to(device) - uni).flatten())**2)
+                    orn_s = orn_phi + orn_psi
+                else: 
+                    orn_s = 0
+                
+                
+                
                 test_orn += orn_s.item()
     
         

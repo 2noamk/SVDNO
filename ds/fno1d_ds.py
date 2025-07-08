@@ -11,10 +11,13 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SVDNO/baselines/fno/")
+sys.path.append("/u/noamkoren/SVDNO/")
+from read_data import read_mult_data
+
 sys.path.append("/u/noamkoren/SVDNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/fno/")
 from fno import *
-from train_func import *
+from train_baseline import *
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -46,8 +49,7 @@ initial_step=1
 reduced_resolution=4
 reduced_resolution_t=1
 
-
-x_train, x_test, y_test, train_loader, test_loader = read_mult_data_ds(
+x_train, x_test, y_test, train_loader, test_loader = read_mult_data(
     file_path=data_path, 
     batch_size=50,
     initial_step=1,
@@ -63,8 +65,8 @@ print(x_train.shape, x_test.shape, y_test.shape)
 
 model = FNO1d(in_channels=in_channel, out_channels=out_dim,  modes=16, width=64, initial_step=initial_step).to(device)
 
-    
-last_test_loss = train_and_test(
+
+train_and_test_grid(
     model=model, 
     train_loader=train_loader,
     test_loader=test_loader, 
@@ -72,22 +74,18 @@ last_test_loss = train_and_test(
     ntest=ntest, 
     epochs=epochs,
     batch_size=batch_size,
+    in_channels=in_channel,
     learning_rate=learning_rate,
     step_size=step_size, 
     gamma=gamma, 
-    in_dim=in_dim,
     out_dim=out_dim,
     loss_type=loss_type,
     grid_size=grid_size,
     device=device, 
-    reduced_resolution=reduced_resolution, 
-    reduced_resolution_t=reduced_resolution_t
     )
-
-torch.cuda.empty_cache()
-
+                   
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/fno/ds1_fno.txt python -u /u/noamkoren/SVDNO/ds/fno1d_ds.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 -o /u/noamkoren/SVDNO/baselines/fno/ds1_fno.txt python -u /u/noamkoren/SVDNO/ds/fno1d_ds.py
 """

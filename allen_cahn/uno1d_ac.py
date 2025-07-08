@@ -11,9 +11,13 @@ import h5py
 
 from timeit import default_timer
 
+sys.path.append("/u/noamkoren/SVDNO/")
+from read_data import read_single_data
 
 sys.path.append("/u/noamkoren/SVDNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/uno/")
 from uno import *
+from train_baseline import *
 
 
 random_seed = 0
@@ -60,8 +64,8 @@ print(x_train.shape, x_test.shape, y_test.shape)
 
 model = UNO1d(in_channels=in_channel, out_channels=out_dim, width=20, pad=9, factor=1, initial_step=initial_step).to(device)
 
-    
-last_test_loss = train_and_test(
+ 
+train_and_test_grid(
     model=model, 
     train_loader=train_loader,
     test_loader=test_loader, 
@@ -69,20 +73,19 @@ last_test_loss = train_and_test(
     ntest=ntest, 
     epochs=epochs,
     batch_size=batch_size,
+    in_channels=in_channel,
     learning_rate=learning_rate,
     step_size=step_size, 
     gamma=gamma, 
-    in_dim=in_dim,
     out_dim=out_dim,
     loss_type=loss_type,
     grid_size=grid_size,
-    device=device,
+    device=device, 
     )
-
 torch.cuda.empty_cache()
 
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/ac1_uno.txt python -u /u/noamkoren/SVDNO/allen_cahn/uno1d_ac.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/uno/ac1_uno.txt python -u /u/noamkoren/SVDNO/allen_cahn/uno1d_ac.py
 """

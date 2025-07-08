@@ -11,10 +11,14 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SVDNO/baselines/fno/")
+
+sys.path.append('/u/noamkoren/SVDNO/')
+from read_data import read_single_data
+
 sys.path.append("/u/noamkoren/SVDNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/fno/")
 from fno import *
-from train_func import *
+from train_baseline import *
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -66,7 +70,7 @@ print(x_train.shape, x_test.shape, y_test.shape)
 model = FNO1d(in_channels=in_channel, out_channels=out_dim,  modes=16, width=64, initial_step=initial_step).to(device)
 
     
-last_test_loss = train_and_test(
+train_and_test_grid(
     model=model, 
     train_loader=train_loader,
     test_loader=test_loader, 
@@ -74,19 +78,20 @@ last_test_loss = train_and_test(
     ntest=ntest, 
     epochs=epochs,
     batch_size=batch_size,
+    in_channels=in_channel,
     learning_rate=learning_rate,
     step_size=step_size, 
     gamma=gamma, 
-    in_dim=in_dim,
     out_dim=out_dim,
     loss_type=loss_type,
     grid_size=grid_size,
-    device=device, 
-    pino=pino, 
-    scenario=scenario, 
+    pino=True, 
+    scenario=scenario,
     reduced_resolution=reduced_resolution, 
-    reduced_resolution_t=reduced_resolution_t
+    reduced_resolution_t=reduced_resolution_t,
+    device=device, 
     )
+                
 
 torch.cuda.empty_cache()
 

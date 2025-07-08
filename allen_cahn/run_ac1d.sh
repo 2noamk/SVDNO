@@ -1,10 +1,10 @@
 #!/bin/bash
 mkdir -p /u/noamkoren/SVDNO/log_files
 
-for i in 6 8 9; do
-  for l in 2 4 6; do
-    for k_exp in 5 6 7; do
-      for j_exp in 5 6 7; do
+for i in 2 3 4 10; do
+  for l in 4; do
+    for k_exp in 5; do
+      for j_exp in 8; do
         k=$((1 << k_exp))
         j=$((1 << j_exp))
         logfile="/u/noamkoren/SVDNO/log_files/ac1_${i}_${l}_${k}_${j}.txt"

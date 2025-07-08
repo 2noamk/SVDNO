@@ -12,8 +12,14 @@ import h5py
 from timeit import default_timer
 
 
-sys.path.append("/u/noamkoren/SVDNO/baselines")
+
+sys.path.append("/u/noamkoren/SVDNO/")
+from read_data import read_mult_data
+
+sys.path.append("/u/noamkoren/SVDNO/baselines/")
+sys.path.append("/u/noamkoren/SVDNO/baselines/uno/")
 from uno import *
+from train_baseline import *
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -67,8 +73,8 @@ print(x_train.shape, x_test.shape, y_test.shape)
 
 model = UNO2d(in_channels=in_channel, out_dim=out_dim, width=30, pad = 6, factor = 1, initial_step=initial_step).to(device)
 
-    
-last_test_loss = train_and_test(
+
+train_and_test_grid(
     model=model, 
     train_loader=train_loader,
     test_loader=test_loader, 
@@ -76,14 +82,14 @@ last_test_loss = train_and_test(
     ntest=ntest, 
     epochs=epochs,
     batch_size=batch_size,
+    in_channels=in_channel,
     learning_rate=learning_rate,
     step_size=step_size, 
     gamma=gamma, 
-    in_dim=in_dim,
     out_dim=out_dim,
     loss_type=loss_type,
     grid_size=grid_size,
-    device=device,
+    device=device, 
     )
 
 torch.cuda.empty_cache()
@@ -91,5 +97,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/sw2_uno.txt python -u /u/noamkoren/SVDNO/sallow_water/uno2d_sw.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/uno/sw2_uno.txt python -u /u/noamkoren/SVDNO/sallow_water/uno2d_sw.py
 """

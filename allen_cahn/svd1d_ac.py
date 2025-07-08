@@ -6,7 +6,7 @@ sys.path.append('/u/noamkoren/SVDNO/')
 from utils import *
 from train_model import build_and_train_model
 from read_data import read_single_data
-from svd1d import SVD1d, CONV1D
+from svd1d import SVD1d, LSTM1D
 
 random_seed = 5
 torch.manual_seed(random_seed)
@@ -37,7 +37,7 @@ in_dim = 1
 out_dim = 101
 
 model_class = SVD1d
-mlp_type = CONV1D
+mlp_type = LSTM1D
 loss_type = 'l2'
 random_seed = 1
 

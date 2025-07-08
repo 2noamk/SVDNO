@@ -56,7 +56,7 @@ lifting_dim = args.lifting_dim
 
 x_train, x_test, y_test, train_loader, test_loader = read_mult_data(
     file_path=data_path, 
-    batch_size=50,
+    batch_size=batch_size,
     initial_step=1,
     reduced_resolution=4,
     reduced_resolution_t=1,
