@@ -42,7 +42,7 @@ loss_type = 'l2'
 random_seed = 1
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--num_eigenfunc", type=int, default=7)
+parser.add_argument("--num_eigenfunc", type=int, default=8)
 parser.add_argument("--N_H", type=int, default=4)
 parser.add_argument("--H", type=int, default=32)
 parser.add_argument("--lifting_dim", type=int, default=128)
