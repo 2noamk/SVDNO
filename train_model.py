@@ -8,10 +8,11 @@ import pandas as pd
 import torch.nn.functional as F
 import matplotlib.pyplot as plt
 
+
 from timeit import default_timer
 
 sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
-from utils import LpLoss
+from utils import LpLoss, MaxError
 
 
 def set_excel_path(data_name, mno=False, no_orth=False):
@@ -55,8 +56,8 @@ def already_ran(
     return mask.any()
 
 def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, loss_type, 
-                  test_e, test_orn, random_seed, max_retries=500, wait_seconds=2, last_test_loss=0, 
-                  last_test_orn=0, gamma=0, step_size=0, mlp_type=None, mno=False, no_orth=False):
+                  random_seed, max_retries=500, wait_seconds=2, last_test_loss=0, 
+                  last_test_orn=0, test_lm=0, gamma=0, step_size=0, mlp_type=None, mno=False, no_orth=False):
     
     excel_path = set_excel_path(data_name=data_name, mno=mno, no_orth=no_orth)
    
@@ -67,11 +68,10 @@ def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, 
         "lifting_dim": [lifting_dim],
         "learning_rate": [learning_rate],
         "loss_type": [loss_type],
-        "Mean Error (%)": [10000],#[100 * torch.mean(test_e).item()],
-        "ORN Error (%)": [10000],#[100 * torch.mean(test_orn).item()],
         "random_seed": [random_seed],
         "last_test_loss": [last_test_loss], 
         "last_test_orn": [last_test_orn],
+        "l_max_error": [test_lm],
         "gamma": [gamma], 
         "step_size": [step_size],
         "mlp_type": [mlp_type],
@@ -97,11 +97,11 @@ def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, 
             else:
                 print(f"Failed to save to {excel_path} after {max_retries} retries.")
 
-def train_and_test(model, x_test, y_test, train_loader, test_loader, 
+def train_and_test(model, train_loader, test_loader, 
                    ntrain, ntest, epochs, batch_size,
                    learning_rate, step_size, gamma, grid_size, in_dim=1, out_dim=0,
                    loss_type='l2', y_normalizer=None, mno=False, no_orth=False,
-                   plot=False, save_model=False, device='cuda'):
+                   plot=False, save_model=False, data_name="", device='cuda'):
     
 
         
@@ -124,6 +124,7 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
 
     train_loss = torch.zeros(epochs)
     test_loss = torch.zeros(epochs)
+    test_lm_loss = torch.zeros(epochs)
 
     for ep in range(epochs):
         model.train()
@@ -194,6 +195,10 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
         model.eval()
         test_l2 = 0.0
         test_orn = 0.0
+        test_lm = 0.0
+        
+        all_preds = []
+        all_truth = []
         
         with torch.no_grad():
             for x, y in test_loader:
@@ -223,8 +228,18 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
                 if y_normalizer != None: out = y_normalizer.decode(out)
                 
                 bs = out.shape[0]
+                
+                out_flat = out.view(bs, -1).cpu().numpy()
+                y_flat   = y.view(bs, -1).cpu().numpy()
+                
+                all_preds.append(out_flat)
+                all_truth.append(y_flat)
+                
                 tl2 = myloss(out.view(bs, -1), y.view(bs, -1)).item()
                 test_l2 += tl2
+                
+                lm = MaxError(out.view(bs, -1), y.view(bs, -1)).item()
+                test_lm += lm
                 
                 if orn_loss:
                     uni = torch.eye(gramm_phi.size()[1]).to(device)
@@ -234,8 +249,6 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
                 else: 
                     orn_s = 0
                 
-                
-                
                 test_orn += orn_s.item()
     
         
@@ -244,167 +257,64 @@ def train_and_test(model, x_test, y_test, train_loader, test_loader,
         train_orn /= ntrain
         test_l2 /= ntest
         test_orn /= ntest
+        test_lm /= ntest
         
         train_loss[ep] = train_l2
         test_loss[ep] = test_l2
-
+        test_lm_loss[ep] = test_lm
+        
         t2 = default_timer()
-        print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-orn-{:0.4f}, Train-L2-{:0.4f}, Test-orn-{:0.4f}, Test-L2-{:0.4f}'
-            .format(ep, t2-t1, train_mse, train_orn, train_l2, test_orn, test_l2))
+        print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-orn-{:0.4f}, Train-L2-{:0.4f}, Test-orn-{:0.4f}, Test-L2-{:0.4f}, Test-Lm-{:0.4f}'
+            .format(ep, t2-t1, train_mse, train_orn, train_l2, test_orn, test_l2, test_lm))
         last_test_loss = test_l2
         last_test_orn = test_orn
-
-    return 100000, 100000, last_test_loss, last_test_orn
-
-    """ Prediction """
-    pred = []
-    test_e = []
-    test_mse = []
-    test_orn = []
-    batch_size = 1
-    test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test), batch_size=1, shuffle=False)
-    with torch.no_grad():
+        last_test_lm = test_lm
         
-        index = 0
-        for x, y in test_loader:
-            # if index > 79: print(-2, index)
-            test_l2 = 0 
-            x, y = x.to(device), y.to(device)
-            # if index > 79: print(-1, index)
 
-            out, gramm_phi, gramm_psi = model(x)
-            # if index > 79: print(0, index)
-            if out_dim:
-                if isinstance(grid_size, int):
-                    out = out.reshape(batch_size, grid_size, out_dim)
-                else:
-                    out = out.reshape(batch_size, *grid_size, out_dim)
-            else:
-                if isinstance(grid_size, int):
-                    out = out.reshape(batch_size, grid_size)
-                else:
-                    out = out.reshape(batch_size, *grid_size)
-            if out_dim == 1:
-                out = out.squeeze(-1)    
-            
-            # if index > 79: print(1, index)
-            if y_normalizer != None: out = y_normalizer.decode(out)            
-            
-            # if index > 79: print(2, index)
-            bs = out.shape[0]
-            # if index > 79: print(3, index)
-            test_l2 = myloss(out.view(bs, -1), y.view(bs, -1)).item()
-            # if index > 79: print(4, index)
-            mse = torch.mean(torch.square(out.view(bs, -1) -y.view(bs, -1)))
+        y_pred = np.concatenate(all_preds, axis=0).ravel()
+        y_true = np.concatenate(all_truth, axis=0).ravel()
 
-            # if index > 79: print(5, index)
-            
-            uni = torch.eye(gramm_phi.size()[1]).to(device)
-            # if index > 79: print(6, index)
-            orn_phi = torch.mean(((gramm_phi.to(device) - uni).flatten())**2)
-            # if index > 79: print(7, index)
-            orn_psi = torch.mean(((gramm_psi.to(device) - uni).flatten())**2)
-            # if index > 79: print(8, index)
-            orn_s = orn_phi + orn_psi
-            
-            # if index > 79: print(9, index)
-            test_orn.append(orn_s)
-
-            # if index > 79: print(10, index)
-            test_e.append(test_l2)
-            test_mse.append( mse )
-            # if index > 79: print(11,index)
-            pred.append(out)
-            # if index > 79: print(12,index)
-            print("Batch-{}, Test-loss-{:0.6f}, Test-orn-{:0.6f}".format(index, test_l2, test_orn[-1]))
-            if index == 79:
-                last_test_loss = test_l2
-                last_test_orn = test_orn[-1]
-            index += 1
-   
-
-    
-    pred = torch.cat((pred))
-    test_e = torch.tensor((test_e)) 
-    test_orn = torch.tensor((test_orn))  
-    test_mse = torch.tensor((test_mse))
-
-    
-    mean_test_e = 100 * torch.mean(test_e)
-    mean_test_orn = torch.mean(test_orn)
-    mean_test_mse = 100*torch.mean(test_mse)
-
-    print('Mean Error:', mean_test_e.numpy())
-    print('Orn Error:', mean_test_orn.numpy())
-    print('MSE Error:', mean_test_mse.numpy())
-
-
-
-    """ Plotting """  
+        
     if plot:
-        plt.rcParams['font.size'] = 14
-        plt.rcParams['mathtext.fontset'] = 'dejavuserif'
+        # 1) plot training vs. test L2 curves
+        plt.figure()
+        plt.plot(range(1, epochs+1), train_loss.cpu().numpy(), label='Train L2')
+        plt.plot(range(1, epochs+1), test_loss.cpu().numpy(),  label='Test L2')
+        plt.xlabel('Epoch')
+        plt.ylabel('Relative $L_2$ Error')
+        plt.title('Training and Test Curves')
+        plt.legend()
+        
+        # Force integer-only epoch ticks:
+        from matplotlib.ticker import MaxNLocator
+        ax = plt.gca()
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        plt.tight_layout()
+        plt.savefig(f'/u/noamkoren/SVDNO/results/{data_name}_l2_training_curves.png', dpi=300)
+        plt.close()
+        print(f"Saved learning curves to '/SVDNO/results/{data_name}_l2_training_curves.png'")
 
-        colormap = plt.cm.jet  
-        colors = [colormap(i) for i in np.linspace(0, 1, 5)]
-        figure7 = plt.figure(figsize=(10, 5), dpi=300)
-        index = 0
-        for i in range(y_test.shape[0]):
-            if i % 20 == 1:
-                plt.plot(y_test[i, :].cpu().numpy(), color=colors[index], label='Actual')
-                plt.plot(pred[i, :].cpu().numpy(), '--', color=colors[index], label='Prediction')
-                index += 1
+        start, end = 0, 10000
+        plt.figure()
+        plt.plot(range(start, end), y_true[start:end], label='Ground truth', color='orange', alpha=0.3)
+        plt.plot(range(start, end), y_pred[start:end], label='Prediction',   color='blue', alpha=0.3)
+        plt.xlabel('Sample index')
+        plt.ylabel('Value')
+        plt.legend()
+        plt.title(f'Zoom: samples {start}–{end}')
+        plt.tight_layout()
+        plt.savefig(f'/u/noamkoren/SVDNO/results/{data_name}_prediction_vs_truth.png', dpi=300)
+        plt.close()
+        print(f"Saved scatter plot to 'SVDNO/results/{data_name}_prediction_vs_truth.png'")
 
-        plt.legend(ncol=5, loc=3, borderaxespad=0.1, columnspacing=0.75, handletextpad=0.25)
-        plt.grid(True, alpha=0.35)
-        plt.ylim([-1, 1])
-        plt.margins(0)
-        plt.xlabel('Space ($x$)')
-        plt.ylabel('$u$($x$)')
-        plt.title('Mean Error: {:0.4f}%'.format(100 * torch.mean(test_e).numpy()), fontweight='bold')
+    return last_test_loss, last_test_orn, last_test_lm
 
-        # Save the figure instead of displaying it
-        plt.savefig("/home/noam.koren/multiTS/PDE/neural_operator/Mercer-Neural-Operator-master/plots/burgers/plot.png", dpi=300, bbox_inches='tight')
-
-        # Optionally, close the figure to free up memory
-        plt.close(figure7)
-
-
-    """
-    For saving the trained model and prediction data
-    """
-    if save_model:
-        torch.save(model, 'home/noam.koren/multiTS/PDE/neural_operator/Mercer-Neural-Operator-master/models/burgers_v2p1')
-        scipy.io.savemat(
-            'home/noam.koren/multiTS/PDE/neural_operator/Mercer-Neural-Operator-master/results/mno_results_burgers_v2p1.mat', 
-            mdict={'x_test':x_test.cpu().numpy(),
-                'y_test':y_test.cpu().numpy(),
-                'pred':pred.cpu().numpy(),  
-                'test_e':test_e.cpu().numpy()}
-            )
-
-
-    return mean_test_e, mean_test_orn, last_test_loss, last_test_orn
 
 def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
                 ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
-                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, mlp_type, in_dim=1, out_dim=0, device='cuda',
-                loss_type='l2', y_normalizer=None, random_seed=0, mno=False, no_orth=False):
-    # if not no_orth:
-    #     if already_ran(
-    #         excel_path = set_excel_path(data_name=data_name, mno=mno, no_orth=no_orth),
-    #         num_eigenfunc=num_eigenfunc,
-    #         H=H,
-    #         N_H=N_H,
-    #         lifting_dim=lifting_dim,
-    #         learning_rate=learning_rate,
-    #         loss_type=loss_type,
-    #         mlp_type=mlp_type):
-    #         print(
-    #             f"Configuration already executed:\n"
-    #             f"Exiting without training."
-    #         )
-    #         return
+                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, mlp_type, kernel_layers=4, in_dim=1, out_dim=0, device='cuda',
+                loss_type='l2', y_normalizer=None, random_seed=0, plot=True, mno=False, no_orth=False):
+    # if not no_random_seedturn
     
     model = model_class(
         in_channel=in_channel,
@@ -416,13 +326,12 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         grid_size=grid_size,
         out_dim=out_dim,
         mlp_type=mlp_type,
+        kernel_layers=kernel_layers,
         device=device
         ).to(device)
         
-    test_e, test_orn, last_test_loss, last_test_orn = train_and_test(
+    last_test_loss, last_test_orn, test_lm = train_and_test(
         model=model, 
-        x_test=x_test,
-        y_test=y_test,
         train_loader=train_loader,
         test_loader=test_loader, 
         ntrain=ntrain, 
@@ -439,6 +348,8 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         grid_size=grid_size,
         mno=mno, 
         no_orth=no_orth,
+        plot=plot,
+        data_name=data_name,
         device=device,
         )
 
@@ -449,12 +360,11 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         N_H=N_H, 
         lifting_dim=lifting_dim, 
         learning_rate=learning_rate, 
-        loss_type=loss_type, 
-        test_e=test_e, 
-        test_orn=test_orn,
+        loss_type=loss_type,
         random_seed=random_seed,
         last_test_loss=last_test_loss, 
         last_test_orn=last_test_orn,
+        test_lm=test_lm,
         step_size=step_size, 
         gamma=gamma, 
         mlp_type=mlp_type,
@@ -486,8 +396,7 @@ def grid_search_tune_model(data_name, model_class, x_test, y_test, train_loader,
                         N_H = 2 ** N_H
                         build_and_train_model(
                             data_name=data_name, 
-                            model_class=model_class, 
-                            x_test=x_test, y_test=y_test, train_loader=train_loader, test_loader=test_loader, 
+                            model_class=model_class, train_loader=train_loader, test_loader=test_loader, 
                             ntrain=ntrain, ntest=ntest, num_eigenfunc=num_eigenfunc, H=H, N_H=N_H, lifting_dim=lifting_dim, 
                             epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size, 
                             gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, in_dim=in_dim, out_dim=out_dim, device=device,

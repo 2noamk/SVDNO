@@ -46,12 +46,14 @@ parser.add_argument("--num_eigenfunc", type=int, default=8)
 parser.add_argument("--N_H", type=int, default=4)
 parser.add_argument("--H", type=int, default=32)
 parser.add_argument("--lifting_dim", type=int, default=128)
+parser.add_argument("--kernel_layers", type=int, default=4)
 args = parser.parse_args()
 
 num_eigenfunc = args.num_eigenfunc
 N_H = args.N_H
 H = args.H
 lifting_dim = args.lifting_dim
+kernel_layers = args.kernel_layers
 
 
 x_train, x_test, y_test, train_loader, test_loader = read_single_data(
@@ -67,6 +69,9 @@ ntrain=x_train.shape[0]
 ntest=x_test.shape[0]
 grid_size=x_test.shape[1]
 print(x_train.shape, x_test.shape, y_test.shape)
+
+proc = psutil.Process(os.getpid())
+log_mem("startup", proc)
 
 build_and_train_model(
     data_name=data_name,
@@ -91,6 +96,7 @@ build_and_train_model(
     grid_range=grid_range,
     device=device,
     loss_type=loss_type,
+    kernel_layers=kernel_layers,
     y_normalizer=None,
     mlp_type=mlp_type,
     in_dim=in_dim, 
@@ -98,6 +104,7 @@ build_and_train_model(
     random_seed=random_seed
 )
 
+log_mem("end", proc)
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/ac.txt python -u /u/noamkoren/SVDNO/allen_cahn/svd1d_ac.py
 

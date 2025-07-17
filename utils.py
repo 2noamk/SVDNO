@@ -4,6 +4,7 @@ import scipy.io
 import h5py
 import torch.nn as nn
 
+import psutil
 import operator
 from functools import reduce
 from functools import partial
@@ -13,6 +14,13 @@ from functools import partial
 # Utilities
 #
 #################################################
+
+
+def log_mem(stage: str, proc):
+    rss = proc.memory_info().rss / (1024**2)  # in MB
+    gpu = torch.cuda.max_memory_allocated() / (1024**2) if torch.cuda.is_available() else 0
+    print(f"[MEM] {stage}: CPU RSS = {rss:.1f} MB, GPU max = {gpu:.1f} MB")
+
 
 # reading data
 class MatReader(object):
@@ -201,6 +209,18 @@ class LpLoss(object):
 
     def __call__(self, x, y):
         return self.rel(x, y)
+
+def MaxError(pred, target):
+    """return max error in a batch
+
+    pred: model output tensor of shape (bs, x1, ..., xd, t, v)
+    target: ground truth tensor of shape (bs, x1, ..., xd, t, v)
+    """
+    errors = torch.abs(pred - target)
+    nc = errors.shape[-1]
+    res, _ = torch.max(errors.reshape([-1, nc]), dim=0) # retain the last dim
+    return res.mean()   # (v)
+
 
 # A simple feedforward neural network
 class DenseNet(torch.nn.Module):

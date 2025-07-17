@@ -8,7 +8,6 @@ import numpy as np
 import os
 import sys
 import h5py
-
 from timeit import default_timer
 
 sys.path.append("/u/noamkoren/SVDNO/")
@@ -20,7 +19,13 @@ sys.path.append("/u/noamkoren/SVDNO/baselines/fno/")
 from fno import *
 from train_baseline import *
 
-random_seed = 0
+
+import argparse
+parser = argparse.ArgumentParser()
+parser.add_argument("--random_seed", type=int, default=0)
+args = parser.parse_args()
+random_seed = args.random_seed
+print(random_seed)
 torch.manual_seed(random_seed)
 np.random.seed(random_seed)
 import random

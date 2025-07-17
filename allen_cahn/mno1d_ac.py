@@ -12,7 +12,7 @@ from read_data import read_single_data
 from train_model import build_and_train_model
 from svd1d import SVD1d, MLP1D, CONV1D
 
-random_seed = 5
+random_seed = 1
 torch.manual_seed(random_seed)
 np.random.seed(random_seed)
 import random
@@ -42,7 +42,6 @@ out_dim = 101
 
 model_class = SVD1d
 loss_type = 'l2'
-random_seed = 0
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--num_eigenfunc", type=int, default=8)

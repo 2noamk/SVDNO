@@ -1,6 +1,7 @@
 import numpy as np
 import argparse
 import torch
+import psutil
 import sys
 sys.path.append('/u/noamkoren/SVDNO/')
 from utils import *
@@ -8,7 +9,24 @@ from train_model import build_and_train_model
 from read_data import read_mult_data
 from svd1d import SVD1d, MLP1D
 
-random_seed = 0
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--random_seed", type=int, default=0)
+parser.add_argument("--num_eigenfunc", type=int, default=8)
+parser.add_argument("--N_H", type=int, default=6)
+parser.add_argument("--H", type=int, default=32)
+parser.add_argument("--lifting_dim", type=int, default=128)
+parser.add_argument("--kernel_layers", type=int, default=4)
+args = parser.parse_args()
+
+num_eigenfunc = args.num_eigenfunc
+N_H = args.N_H
+H = args.H
+lifting_dim = args.lifting_dim
+kernel_layers = args.kernel_layers
+
+random_seed = args.random_seed
+
 torch.manual_seed(random_seed)
 np.random.seed(random_seed)
 import random
@@ -41,18 +59,10 @@ mlp_type = MLP1D
 loss_type = 'l2'
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--num_eigenfunc", type=int, default=9)
-parser.add_argument("--N_H", type=int, default=6)
-parser.add_argument("--H", type=int, default=32)
-parser.add_argument("--lifting_dim", type=int, default=128)
-args = parser.parse_args()
-
 num_eigenfunc = args.num_eigenfunc
 N_H = args.N_H
 H = args.H
 lifting_dim = args.lifting_dim
-
 
 x_train, x_test, y_test, train_loader, test_loader = read_mult_data(
     file_path=data_path, 
@@ -67,6 +77,9 @@ ntrain=x_train.shape[0]
 ntest=x_test.shape[0]
 grid_size=x_test.shape[1]
 print(x_train.shape, x_test.shape, y_test.shape)
+
+proc = psutil.Process(os.getpid())
+log_mem("startup", proc)
 
 build_and_train_model(
     data_name=data_name,
@@ -91,12 +104,15 @@ build_and_train_model(
     grid_range=grid_range,
     device=device,
     loss_type=loss_type,
+    kernel_layers=kernel_layers,
     y_normalizer=None,
     mlp_type=mlp_type,
     in_dim=in_dim, 
     out_dim=out_dim,
+    plot=True,
     random_seed=random_seed
 )
+log_mem("after training", proc)
 
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/ds.txt python -u /u/noamkoren/SVDNO/ds/svd1d_ds.py

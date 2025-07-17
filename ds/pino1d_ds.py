@@ -17,7 +17,8 @@ sys.path.append("/u/noamkoren/SVDNO/baselines/fno/")
 from fno import *
 from train_baseline import *
 
-random_seed = 0
+random_seed = 2
+print(random_seed)
 torch.manual_seed(random_seed)
 np.random.seed(random_seed)
 import random

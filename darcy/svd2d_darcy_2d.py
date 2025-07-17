@@ -42,16 +42,18 @@ loss_type = 'l2'
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--num_eigenfunc", type=int, default=5)
+parser.add_argument("--num_eigenfunc", type=int, default=9)
 parser.add_argument("--N_H", type=int, default=2)
-parser.add_argument("--H", type=int, default=64)
-parser.add_argument("--lifting_dim", type=int, default=32)
+parser.add_argument("--H", type=int, default=128)
+parser.add_argument("--lifting_dim", type=int, default=128)
+parser.add_argument("--kernel_layers", type=int, default=7)
 args = parser.parse_args()
 
 num_eigenfunc = args.num_eigenfunc
 N_H = args.N_H
 H = args.H
 lifting_dim = args.lifting_dim
+kernel_layers = args.kernel_layers
 
 
 x_train, x_test, y_test, train_loader, test_loader = read_darcy2d_data(data_path=data_path, batch_size=batch_size,
@@ -82,6 +84,7 @@ build_and_train_model(
     in_channel=in_channel,
     grid_range=grid_range,
     device=device,
+    kernel_layers=kernel_layers,
     loss_type=loss_type,
     y_normalizer=None,
     mlp_type=MLP2D,

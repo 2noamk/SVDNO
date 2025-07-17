@@ -11,7 +11,7 @@ import h5py
 from timeit import default_timer
 
 sys.path.append('/u/noamkoren/SVDNO/')
-from utils import LpLoss
+from utils import LpLoss, MaxError
 from utils import MatReader, UnitGaussianNormalizer
 sys.path.append('/u/noamkoren/SVDNO/baselines/fno/')
 from pino_loss import pde_loss
@@ -39,6 +39,7 @@ def train_and_test_grid(model, train_loader, test_loader,
 
     train_loss = torch.zeros(epochs)
     test_loss = torch.zeros(epochs)
+    test_lm_loss = torch.zeros(epochs)
 
     for ep in range(epochs):
         model.train()
@@ -110,6 +111,7 @@ def train_and_test_grid(model, train_loader, test_loader,
         
         model.eval()
         test_l2 = 0.0
+        test_lm = 0.0
         
         with torch.no_grad():
             for x, y in test_loader:
@@ -155,21 +157,25 @@ def train_and_test_grid(model, train_loader, test_loader,
                 tl2 = myloss(out.view(bs, -1), y.view(bs, -1)).item()
                 test_l2 += tl2
                 
-    
-        
+                
+                lm = MaxError(out.view(bs, -1), y.view(bs, -1)).item()
+                test_lm += lm
+                
         train_mse /= len(train_loader)
         train_l2 /= ntrain
-        test_l2 /= ntest
+        test_lm /= ntest
         
         train_loss[ep] = train_l2
         test_loss[ep] = test_l2
+        test_lm_loss[ep] = test_lm
 
         t2 = default_timer()
-        print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-L2-{:0.4f},  Test-L2-{:0.4f}'
-            .format(ep, t2-t1, train_mse, train_l2 , test_l2))
+        print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-L2-{:0.4f},  Test-L2-{:0.4f},  Test-Lm-{:0.4f}'
+            .format(ep, t2-t1, train_mse, train_l2 , test_l2, test_lm))
         last_test_loss = test_l2
+        last_test_lm = test_lm
 
-    return 100000, last_test_loss
+    return last_test_loss, last_test_lm
 
 
 
