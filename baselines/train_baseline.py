@@ -170,7 +170,7 @@ def train_and_test_grid(model, train_loader, test_loader,
         test_lm_loss[ep] = test_lm
 
         t2 = default_timer()
-        print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-L2-{:0.4f},  Test-L2-{:0.4f},  Test-Lm-{:0.4f}'
+        print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-L2-{:0.4f},  Test-L2-{:0.4f},  Test-Lm-{:0.10f}'
             .format(ep, t2-t1, train_mse, train_l2 , test_l2, test_lm))
         last_test_loss = test_l2
         last_test_lm = test_lm
