@@ -19,8 +19,21 @@ sys.path.append("/u/noamkoren/SVDNO/baselines/spectral/")
 from sno import *
 from train_baseline import *
 
-random_seed = 5
-print(random_seed)
+
+import argparse  
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--random_seed", type=int, default=0)
+parser.add_argument("--num_eigenfunctions", type=int, default=24)
+parser.add_argument("--lifting_dim", type=int, default=128)
+parser.add_argument("--kernel_layers", type=int, default=4)
+args = parser.parse_args()
+
+num_eigenfunctions = args.num_eigenfunctions
+lifting_dim = args.lifting_dim
+kernel_layers = args.kernel_layers
+random_seed = args.random_seed
+
 torch.manual_seed(random_seed)
 np.random.seed(random_seed)
 import random
@@ -41,10 +54,10 @@ step_size = 100
 gamma = 0.5
 
 grid_range = 1
-in_channel = 2   # (a(x, y), x, t) for this case
+in_channel = 2   # (a(x), x, t) for this case
 grid_size = 256
 in_dim = 1
-out_dim = 101
+out_dim = 101     # (u(x), x, 101)
 loss_type = 'l2'
 initial_step=1
 reduced_resolution=4
@@ -64,10 +77,11 @@ ntest=x_test.shape[0]
 grid_size=x_test.shape[1]
 print(x_train.shape, x_test.shape, y_test.shape)
 
-model = FNO1d(in_channels=in_channel, out_channels=out_dim,  modes=16, width=64, initial_step=initial_step).to(device)
+model = SNO1d(num_eigenfunctions=num_eigenfunctions, lifting_dim=lifting_dim, grid_range=grid_range, 
+              grid_size=grid_size, out_dim=out_dim, num_kernel_layers=kernel_layers, device=device).to(device)
 
 
-train_and_test_grid(
+last_test_loss, last_test_lm = train_and_test_grid(
     model=model, 
     train_loader=train_loader,
     test_loader=test_loader, 
@@ -82,11 +96,23 @@ train_and_test_grid(
     out_dim=out_dim,
     loss_type=loss_type,
     grid_size=grid_size,
+    add_grid=False,
     device=device, 
     )
-                   
 
 
+add_spectral_to_excel(
+    data_name=data_name, 
+    model_name='sno', 
+    num_eigenfunctions=num_eigenfunctions, 
+    lifting_dim=lifting_dim, 
+    last_test_loss=last_test_loss, 
+    last_test_lm=last_test_lm,
+    learning_rate=learning_rate, 
+    kernel_layers=kernel_layers,
+    gamma=gamma,
+    step_size=step_size,
+    )
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 -o /u/noamkoren/SVDNO/baselines/spectral/ds1_sno.txt python -u /u/noamkoren/SVDNO/ds/sno_ds.py
 """

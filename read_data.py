@@ -536,3 +536,79 @@ def read_mult_data(
 
     return x_train, x_test, y_test, train_loader, test_loader
 
+import sys
+import numpy as np
+import torch
+from torch.utils.data import TensorDataset, DataLoader
+import matplotlib.pyplot as plt
+
+sys.path.append(f'/u/noamkoren/SVDNO/')
+from utils import MatReader, UnitGaussianNormalizer
+
+def get_syntatic_stu_data(num_samples=1000, n=256, alpha=0.5, train_ratio=0.8, batch_size=50):
+    def create_data(num_samples=1000, n=256, alpha=0.5):  
+        x = np.linspace(0, 1, n)
+        y = np.linspace(0, 1, n)
+        dy = y[1] - y[0]
+
+        def kernel_matrix(alpha, x, y):
+            """Returns full (n x n) kernel matrix with K_ij = α^{x_i + y_j}"""
+            X, Y = np.meshgrid(x, y, indexing='ij')  # shape (n, n)
+            return alpha ** (X + Y)
+
+        def sample_a(n):
+            # Random smooth function (e.g., Fourier basis)
+            coeffs = np.random.randn(5)
+            basis = [np.sin((i + 1) * np.pi * y) for i in range(5)]
+            a = sum(c * b for c, b in zip(coeffs, basis))
+            return a
+
+        K = kernel_matrix(alpha, x, y)  # (n, n)
+
+        A = []  # Inputs
+        U = []  # Outputs
+
+        for _ in range(num_samples):
+            a = sample_a(n)           # (n,)
+            u = K @ a * dy            # integral approximation
+            A.append(a)
+            U.append(u)
+
+        A = np.stack(A)  # shape: (num_samples, n)
+        U = np.stack(U)  # shape: (num_samples, n)
+
+        return A, U
+
+    def split_data(A, U, train_ratio=0.8):
+        num_samples = A.shape[0]
+        indices = np.arange(num_samples)
+        np.random.shuffle(indices)
+
+        train_size = int(num_samples * train_ratio)
+        train_indices = indices[:train_size]
+        test_indices = indices[train_size:]
+
+        A_train, U_train = A[train_indices], U[train_indices]
+        A_test, U_test = A[test_indices], U[test_indices]
+
+        # Convert to torch tensors and add channel dimension
+        A_train = torch.tensor(A_train, dtype=torch.float32).unsqueeze(-1)  # (N, n, 1)
+        U_train = torch.tensor(U_train, dtype=torch.float32).unsqueeze(-1)
+        A_test = torch.tensor(A_test, dtype=torch.float32).unsqueeze(-1)
+        U_test = torch.tensor(U_test, dtype=torch.float32).unsqueeze(-1)
+
+        return A_train, U_train, A_test, U_test
+
+    def get_data_loaders(A_train, U_train, A_test, U_test, batch_size=50):
+        train_loader = DataLoader(TensorDataset(A_train, U_train),
+                                  batch_size=batch_size, shuffle=True)
+        test_loader = DataLoader(TensorDataset(A_test, U_test),
+                                 batch_size=batch_size, shuffle=False, drop_last=True)
+        return train_loader, test_loader
+
+    A, U = create_data(num_samples=num_samples, n=n, alpha=alpha)
+    A_train, U_train, A_test, U_test = split_data(A, U, train_ratio=train_ratio)
+
+    train_loader, test_loader = get_data_loaders(A_train, U_train, A_test, U_test, batch_size=batch_size)
+
+    return A_train, A_test, U_test, train_loader, test_loader

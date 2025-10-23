@@ -1,420 +1,178 @@
-# coding=utf-8
-import torch
-import torch.nn as nn
 import numpy as np
+import torch
+import copy
+import torch.nn as nn
 import torch.nn.functional as F
+import matplotlib.pyplot as plt
 from scipy.linalg import eigh
+from torch.nn.parameter import Parameter
+from timeit import default_timer
 
-def get_filters(spectral_history_length: int, num_filters: int = 24):
-    num_filters = min(num_filters, spectral_history_length)
-    i = np.arange(1, spectral_history_length + 1)
-    i_plus_j = i[None] + i[:, None]
-    Z = 2 / (i_plus_j**3 - i_plus_j)
-    Z = np.float64(Z)
-    evals, evecs = eigh(Z)
-    return evecs[::-1, -num_filters:] * (evals[-num_filters:] ** 0.25)
 
-class SpectralConv1d(nn.Module):
-    def __init__(self, in_channels, out_channels, modes1):
-        super(SpectralConv1d, self).__init__()
+import sys
+sys.path.append('/u/noamkoren/SVDNO/')
 
-        self.in_channels = in_channels
-        self.out_channels = out_channels
-        self.modes1 = modes1  #Number of Fourier modes to multiply, at most floor(N/2) + 1
-        
-        print("Initializing SpectralConv1d with modes1:", modes1, "in_channels:", in_channels, "out_channels:", out_channels)
-        
-        self.spectral_filter = torch.tensor(get_filters(spectral_history_length=in_channels, num_filters=self.modes1)).T
+import torch
 
-        self.scale = (1 / (in_channels*out_channels))
-        self.weights = nn.Parameter(self.scale * torch.rand(out_channels, self.modes1, dtype=torch.cfloat))
+def get_filter(theta, eigenfunctions):
+    """
+    Generate spectral filters based on the eigenfunctions and theta.
+    :param theta: Tensor of shape (k,) - learnable weights for each frequency mode
+    :param eigenfunctions: Tensor of shape (n, k) - eigenfunctions
+    :return: Tensor of shape (n, 1) - spectral filters
+    """
+    # Ensure theta is a column vector
+    theta = theta[:, None]  # shape: (k, 1)
 
-    # Complex multiplication
-    def compl_mul1d(self, input, weights):
-        # (batch, in_channel, x ), (in_channel, out_channel, x) -> (batch, out_channel, x)
-        return torch.einsum("bix,iox->box", input, weights)
+    # Compute the spectral filter as a linear combination of eigenfunctions
+    spectral_filter = torch.matmul(eigenfunctions, theta)  # shape: (n, 1)
 
-    def forward(self, x):
-        batchsize, data_dim, num_points = x.shape
-        #Compute Fourier coeffcients up to factor of e^(- something constant)
-        print("x shape: ", x.shape)
-        print(" self.spectral_filter shape: ", self.spectral_filter.shape)
-        x_sf = torch.einsum("ld, bdn->bln", self.spectral_filter, x)
-        out = torch.einsum("dl, bln->bdn", self.weights, x_sf)
+    return spectral_filter.squeeze()  # shape: (n,)
 
-        print("x_sf shape: ", x_sf.shape)
-        print("out shape: ", out.shape)
-        
-        return out
 
-class FNO1d(nn.Module):
-    def __init__(self, in_channels, out_channels, modes=16, width=64, initial_step=10):
-        super(FNO1d, self).__init__()
-
-        """
-        The overall network. It contains 4 layers of the Fourier layer.
-        1. Lift the input to the desire channel dimension by self.fc0 .
-        2. 4 layers of the integral operators u' = (W + K)(u).
-            W defined by self.w; K defined by self.conv .
-        3. Project from the channel space to the output space by self.fc1 and self.fc2 .
-        
-        input: the solution of the initial condition and location (a(x), x)
-        input shape: (batchsize, x=s, c=2)
-        output: the solution of a later timestep
-        output shape: (batchsize, x=s, c=1)
-        """
-
-        self.modes1 = modes
-        self.width = width
-        self.padding = 2 # pad the domain if input is non-periodic
-        self.fc0 = nn.Linear(in_channels, self.width) # input channel is 2: (a(x), x)
-
-        self.conv0 = SpectralConv1d(self.width, self.width, self.modes1)
-        self.conv1 = SpectralConv1d(self.width, self.width, self.modes1)
-        self.conv2 = SpectralConv1d(self.width, self.width, self.modes1)
-        self.conv3 = SpectralConv1d(self.width, self.width, self.modes1)
-        self.w0 = nn.Conv1d(self.width, self.width, 1)
-        self.w1 = nn.Conv1d(self.width, self.width, 1)
-        self.w2 = nn.Conv1d(self.width, self.width, 1)
-        self.w3 = nn.Conv1d(self.width, self.width, 1)
-
-        self.fc1 = nn.Linear(self.width, 128)
-        self.fc2 = nn.Linear(128, out_channels)
-
-    def forward(self, x, grid):
-        # x dim = [b, x1, t*v]
-        x = torch.cat((x, grid), dim=-1)
-        x = self.fc0(x)
-        x = x.permute(0, 2, 1)
-        
-        # x = F.pad(x, [0, self.padding]) # pad the domain if input is non-periodic
-
-        x1 = self.conv0(x)
-        x2 = self.w0(x)
-        x = x1 + x2
-        x = F.gelu(x)
-
-        x1 = self.conv1(x)
-        x2 = self.w1(x)
-        x = x1 + x2
-        x = F.gelu(x)
-
-        x1 = self.conv2(x)
-        x2 = self.w2(x)
-        x = x1 + x2
-        x = F.gelu(x)
-
-        x1 = self.conv3(x)
-        x2 = self.w3(x)
-        x = x1 + x2
-
-        # x = x[..., :-self.padding]
-        x = x.permute(0, 2, 1)
-        x = self.fc1(x)
-        x = F.gelu(x)
-        x = self.fc2(x)
-        return x.unsqueeze(-2)
-
-class SpectralConv2d_fast(nn.Module):
-    def __init__(self, in_channels, out_channels, modes1, modes2):
-        super(SpectralConv2d_fast, self).__init__()
-
-        """
-        2D Fourier layer. It does FFT, linear transform, and Inverse FFT.    
-        """
-
-        self.in_channels = in_channels
-        self.out_channels = out_channels
-        self.modes1 = modes1 #Number of Fourier modes to multiply, at most floor(N/2) + 1
-        self.modes2 = modes2
-
-        self.scale = (1 / (in_channels * out_channels))
-        self.weights1 = nn.Parameter(self.scale * torch.rand(in_channels, out_channels, self.modes1, self.modes2, dtype=torch.cfloat))
-        self.weights2 = nn.Parameter(self.scale * torch.rand(in_channels, out_channels, self.modes1, self.modes2, dtype=torch.cfloat))
-
-    # Complex multiplication
-    def compl_mul2d(self, input, weights):
-        # (batch, in_channel, x,y ), (in_channel, out_channel, x,y) -> (batch, out_channel, x,y)
-        return torch.einsum("bixy,ioxy->boxy", input, weights)
-
-    def forward(self, x):
-        batchsize = x.shape[0]
-        #Compute Fourier coeffcients up to factor of e^(- something constant)
-        x_ft = torch.fft.rfft2(x)
-
-        # Multiply relevant Fourier modes
-        out_ft = torch.zeros(batchsize, self.out_channels,  x.size(-2), x.size(-1)//2 + 1, dtype=torch.cfloat, device=x.device)
-        out_ft[:, :, :self.modes1, :self.modes2] = \
-            self.compl_mul2d(x_ft[:, :, :self.modes1, :self.modes2], self.weights1)
-        out_ft[:, :, -self.modes1:, :self.modes2] = \
-            self.compl_mul2d(x_ft[:, :, -self.modes1:, :self.modes2], self.weights2)
-
-        #Return to physical space
-        x = torch.fft.irfft2(out_ft, s=(x.size(-2), x.size(-1)))
-        return x
-
-class FNO2d(nn.Module):
-    def __init__(self, in_channels, out_channels, modes1=12, modes2=12, width=20, initial_step=10):
-        super(FNO2d, self).__init__()
-
-        """
-        The overall network. It contains 4 layers of the Fourier layer.
-        1. Lift the input to the desire channel dimension by self.fc0 .
-        2. 4 layers of the integral operators u' = (W + K)(u).
-            W defined by self.w; K defined by self.conv .
-        3. Project from the channel space to the output space by self.fc1 and self.fc2 .
-        
-        input: the solution of the previous 10 timesteps + 2 locations (u(t-10, x, y), ..., u(t-1, x, y),  x, y)
-        input shape: (batchsize, x, y, c)
-        output: the solution of the next timestep
-        output shape: (batchsize, x, y, c)
-        """
-
-        self.modes1 = modes1
-        self.modes2 = modes2
-        self.width = width
-        self.padding = 2 # pad the domain if input is non-periodic
-        self.fc0 = nn.Linear(in_channels, self.width)
-        # input channel is 12: the solution of the previous 10 timesteps + 2 locations (u(t-10, x, y), ..., u(t-1, x, y),  x, y)
-
-        self.conv0 = SpectralConv2d_fast(self.width, self.width, self.modes1, self.modes2)
-        self.conv1 = SpectralConv2d_fast(self.width, self.width, self.modes1, self.modes2)
-        self.conv2 = SpectralConv2d_fast(self.width, self.width, self.modes1, self.modes2)
-        self.conv3 = SpectralConv2d_fast(self.width, self.width, self.modes1, self.modes2)
-        self.w0 = nn.Conv2d(self.width, self.width, 1)
-        self.w1 = nn.Conv2d(self.width, self.width, 1)
-        self.w2 = nn.Conv2d(self.width, self.width, 1)
-        self.w3 = nn.Conv2d(self.width, self.width, 1)
-
-        self.fc1 = nn.Linear(self.width, 128)
-        self.fc2 = nn.Linear(128, out_channels)
-
-    def forward(self, x, grid):
-        # x dim = [b, x1, x2, t*v]
-        x = torch.cat((x, grid), dim=-1)
-        x = self.fc0(x)
-        x = x.permute(0, 3, 1, 2)
-        
-        # Pad tensor with boundary condition
-        x = F.pad(x, [0, self.padding, 0, self.padding])
-
-        x1 = self.conv0(x)
-        x2 = self.w0(x)
-        x = x1 + x2
-        x = F.gelu(x)
-
-        x1 = self.conv1(x)
-        x2 = self.w1(x)
-        x = x1 + x2
-        x = F.gelu(x)
-
-        x1 = self.conv2(x)
-        x2 = self.w2(x)
-        x = x1 + x2
-        x = F.gelu(x)
-
-        x1 = self.conv3(x)
-        x2 = self.w3(x)
-        x = x1 + x2
-
-        x = x[..., :-self.padding, :-self.padding] # Unpad the tensor
-        x = x.permute(0, 2, 3, 1)
-        x = self.fc1(x)
-        x = F.gelu(x)
-        x = self.fc2(x)
-        
-        return x.unsqueeze(-2)
+def get_eigenfunctions(gridx: torch.Tensor, num_eigenfunc=4):
+    """
+    Computes the top `num_eigenfunc` eigenfunctions of the Hankel operator
+    with kernel h(x, y) = 1 / (x + y + 1), discretized over gridx.
     
-class SpectralConv3d(nn.Module):
-    def __init__(self, in_channels, out_channels, modes1, modes2, modes3):
-        super(SpectralConv3d, self).__init__()
+    Args:
+        gridx (torch.Tensor): 1D tensor of shape (n,) representing grid points.
+        num_eigenfunc (int): Number of eigenfunctions to return.
 
+    Returns:
+        eigvals_sorted (torch.Tensor): Top `num_eigenfunc` eigenvalues.
+        eigvecs_sorted (torch.Tensor): Corresponding eigenfunctions (shape: [n, num_eigenfunc])
+    """
+    dx = gridx[1] - gridx[0]
+
+    # Build Hankel matrix: H_ij = 1 / (x_i + x_j + 1) * dx
+    gridx_mat = gridx.unsqueeze(0) + gridx.unsqueeze(1) + 1  # shape: (n, n)
+    H = (1.0 / gridx_mat) * dx  # shape: (n, n), still torch
+
+    # Compute eigenvalues and eigenvectors
+    eigvals, eigvecs = torch.linalg.eigh(H)  # Already returns tensors
+
+    # Sort by absolute eigenvalue descending
+    indices = torch.argsort(eigvals.abs(), descending=True)
+    eigvals_sorted = eigvals[indices]
+    eigvecs_sorted = eigvecs[:, indices]
+
+    return eigvals_sorted[:num_eigenfunc], eigvecs_sorted[:, :num_eigenfunc]
+
+def circular_convolve_fft_vector(v_batch: torch.Tensor, psi_bank: torch.Tensor):
+    """
+    Perform circular convolution via FFT for a batch of vector-valued signals with multiple eigenfunctions.
+
+    Args:
+        v_batch: (B, d, N) input signals
+        psi_bank: (K, N) eigenfunctions
+
+    Returns:
+        convolved: (B, d, K, N), each entry is psi_k * v_b,d (circular conv)
+    """
+    B, d, N = v_batch.shape
+    K = psi_bank.shape[0]
+
+    # FFT: (B, d, N)
+    v_f = torch.fft.fft(v_batch)         # (B, d, N)
+    psi_f = torch.fft.fft(psi_bank)      # (K, N)
+
+    # Reshape for broadcasting:
+    v_f = v_f.unsqueeze(2)               # (B, d, 1, N)
+    psi_f = psi_f.unsqueeze(0).unsqueeze(0)  # (1, 1, K, N)
+
+    # Element-wise multiplication in Fourier domain
+    product = v_f * psi_f                # (B, d, K, N)
+
+    convolved = torch.fft.ifft(product).real  # (B, d, K, N)
+    return convolved
+
+class KernelOperator1D(nn.Module):
+    def __init__(self, lifting_dim, num_eigenfunc, eigenfunctions):
         """
-        3D Fourier layer. It does FFT, linear transform, and Inverse FFT.    
+        The kernel operator. Maps v_{t} to v_{t+1}.
+        Has hyperparameters
+        lifting_dim  - the latent dimensionality
+        num_eigenfunc   - the number of eigenfunctions
         """
+        super(KernelOperator1D, self).__init__()
 
-        self.in_channels = in_channels
-        self.out_channels = out_channels
-        self.modes1 = modes1 #Number of Fourier modes to multiply, at most floor(N/2) + 1
-        self.modes2 = modes2
-        self.modes3 = modes3
-
-        self.scale = (1 / (in_channels * out_channels))
-        self.weights1 = nn.Parameter(self.scale * torch.rand(in_channels, out_channels, self.modes1, self.modes2, self.modes3, dtype=torch.cfloat))
-        self.weights2 = nn.Parameter(self.scale * torch.rand(in_channels, out_channels, self.modes1, self.modes2, self.modes3, dtype=torch.cfloat))
-        self.weights3 = nn.Parameter(self.scale * torch.rand(in_channels, out_channels, self.modes1, self.modes2, self.modes3, dtype=torch.cfloat))
-        self.weights4 = nn.Parameter(self.scale * torch.rand(in_channels, out_channels, self.modes1, self.modes2, self.modes3, dtype=torch.cfloat))
-
-    # Complex multiplication
-    def compl_mul3d(self, input, weights):
-        # (batch, in_channel, x,y,t ), (in_channel, out_channel, x,y,t) -> (batch, out_channel, x,y,t)
-        return torch.einsum("bixyz,ioxyz->boxyz", input, weights)
-
-    def forward(self, x):
-        batchsize = x.shape[0]
-        #Compute Fourier coeffcients up to factor of e^(- something constant)
-        x_ft = torch.fft.rfftn(x, dim=[-3,-2,-1])
-
-        # Multiply relevant Fourier modes
-        out_ft = torch.zeros(batchsize, self.out_channels, x.size(-3), x.size(-2), x.size(-1)//2 + 1, dtype=torch.cfloat, device=x.device)
-        out_ft[:, :, :self.modes1, :self.modes2, :self.modes3] = \
-            self.compl_mul3d(x_ft[:, :, :self.modes1, :self.modes2, :self.modes3], self.weights1)
-        out_ft[:, :, -self.modes1:, :self.modes2, :self.modes3] = \
-            self.compl_mul3d(x_ft[:, :, -self.modes1:, :self.modes2, :self.modes3], self.weights2)
-        out_ft[:, :, :self.modes1, -self.modes2:, :self.modes3] = \
-            self.compl_mul3d(x_ft[:, :, :self.modes1, -self.modes2:, :self.modes3], self.weights3)
-        out_ft[:, :, -self.modes1:, -self.modes2:, :self.modes3] = \
-            self.compl_mul3d(x_ft[:, :, -self.modes1:, -self.modes2:, :self.modes3], self.weights4)
-
-        #Return to physical space
-        x = torch.fft.irfftn(out_ft, s=(x.size(-3), x.size(-2), x.size(-1)))
-        return x
-
-class FNO3d(nn.Module):
-    def __init__(self, num_channels, modes1=8, modes2=8, modes3=8, width=20, initial_step=10):
-        super(FNO3d, self).__init__()
-
-        """
-        The overall network. It contains 4 layers of the Fourier layer.
-        1. Lift the input to the desire channel dimension by self.fc0 .
-        2. 4 layers of the integral operators u' = (W + K)(u).
-            W defined by self.w; K defined by self.conv .
-        3. Project from the channel space to the output space by self.fc1 and self.fc2 .
+        self.eigenfunctions = eigenfunctions.T  # shape: (k, n)
+        self.theta = Parameter(torch.randn(num_eigenfunc))
+        # linear transform
+        self.w_lin = nn.Linear(lifting_dim, lifting_dim)
         
-        input: the solution of the first 10 timesteps + 3 locations (u(1, x, y), ..., u(10, x, y),  x, y, t). It's a constant function in time, except for the last index.
-        input shape: (batchsize, x=64, y=64, t=40, c=13)
-        output: the solution of the next 40 timesteps
-        output shape: (batchsize, x=64, y=64, t=40, c=1)
-        """
+    def forward(self, v_t):
 
-        self.modes1 = modes1
-        self.modes2 = modes2
-        self.modes3 = modes3
-        self.width = width
-        self.padding = 6 # pad the domain if input is non-periodic
-        self.fc0 = nn.Linear(initial_step*num_channels+3, self.width)
-        # input channel is 12: the solution of the first 10 timesteps + 3 locations (u(1, x, y), ..., u(10, x, y),  x, y, t)
+        # Convolution: (b, d, k, n)
+        res = circular_convolve_fft_vector(v_t, self.eigenfunctions)
 
-        self.conv0 = SpectralConv3d(self.width, self.width, self.modes1, self.modes2, self.modes3)
-        self.conv1 = SpectralConv3d(self.width, self.width, self.modes1, self.modes2, self.modes3)
-        self.conv2 = SpectralConv3d(self.width, self.width, self.modes1, self.modes2, self.modes3)
-        self.conv3 = SpectralConv3d(self.width, self.width, self.modes1, self.modes2, self.modes3)
-        self.w0 = nn.Conv3d(self.width, self.width, 1)
-        self.w1 = nn.Conv3d(self.width, self.width, 1)
-        self.w2 = nn.Conv3d(self.width, self.width, 1)
-        self.w3 = nn.Conv3d(self.width, self.width, 1)
-        self.bn0 = torch.nn.BatchNorm3d(self.width)
-        self.bn1 = torch.nn.BatchNorm3d(self.width)
-        self.bn2 = torch.nn.BatchNorm3d(self.width)
-        self.bn3 = torch.nn.BatchNorm3d(self.width)
+        # Weighted sum over eigenfunctions: θᵢ * convᵢ
+        # (b, d, n) = sum over k of θ_k * res[..., k, :]
+        spectral_kernel = torch.sum(self.theta.view(1, 1, -1, 1) * res, dim=2)  # (b, d, n)
+        # TODO: For each d SF
 
-        self.fc1 = nn.Linear(self.width, 128)
-        self.fc2 = nn.Linear(128, num_channels)
 
-    def forward(self, x, grid):
-        # x dim = [b, x1, x2, x3, t*v]
-        x = torch.cat((x, grid), dim=-1)
-        x = self.fc0(x)
-        x = x.permute(0, 4, 1, 2, 3)
-        
-        x = F.pad(x, [0, self.padding]) # pad the domain if input is non-periodic
+        # Do final non-linearity to find full kernel operation
+        output = F.gelu((self.w_lin(v_t.permute(0,2,1))).permute(0,2,1) + spectral_kernel)
 
-        x1 = self.conv0(x)
-        x2 = self.w0(x)
-        x = x1 + x2
-        x = F.gelu(x)
-
-        x1 = self.conv1(x)
-        x2 = self.w1(x)
-        x = x1 + x2
-        x = F.gelu(x)
-
-        x1 = self.conv2(x)
-        x2 = self.w2(x)
-        x = x1 + x2
-        x = F.gelu(x)
-
-        x1 = self.conv3(x)
-        x2 = self.w3(x)
-        x = x1 + x2
-
-        x = x[..., :-self.padding]
-        x = x.permute(0, 2, 3, 4, 1) # pad the domain if input is non-periodic
-        x = self.fc1(x)
-        x = F.gelu(x)
-        x = self.fc2(x)
-        return x.unsqueeze(-2)
+        return output
     
-class FNO_maxwell(nn.Module):
-    def __init__(self, num_channels, modes1=8, modes2=8, modes3=8, width=20, initial_step=10):
-        super(FNO_maxwell, self).__init__()
 
-        """
-        The overall network. It contains 4 layers of the Fourier layer.
-        1. Lift the input to the desire channel dimension by self.fc0 .
-        2. 4 layers of the integral operators u' = (W + K)(u).
-            W defined by self.w; K defined by self.conv .
-        3. Project from the channel space to the output space by self.fc1 and self.fc2 .
+
+"""The full model"""
+class SNO1d(nn.Module):
+    def __init__(self, num_eigenfunctions=4, lifting_dim=64, grid_range=1, grid_size=1, 
+                 num_kernel_layers=4, out_dim=1, device='cuda'):
+        super(SNO1d, self).__init__()
+
+        self.grid_range = grid_range 
+        self.full_x_grid = torch.linspace(0, grid_range, grid_size).to(device)
+      
+        # Ψ 
+        _, self.eigenfunctions = get_eigenfunctions(self.full_x_grid, num_eigenfunctions)
+        self.eigenfunctions = self.eigenfunctions.detach()  # Make sure it's not part of autograd graph
+
+        self.num_kernel_layers = num_kernel_layers
+        self.kernel_layers = nn.ModuleList(
+            [
+                KernelOperator1D(lifting_dim, num_eigenfunctions, copy.deepcopy(self.eigenfunctions))
+                for _ in range(num_kernel_layers)
+            ]
+        )
+
         
-        input: the solution of the first 10 timesteps + 3 locations (u(1, x, y), ..., u(10, x, y),  x, y, t). It's a constant function in time, except for the last index.
-        input shape: (batchsize, x=64, y=64, t=40, c=13)
-        output: the solution of the next 40 timesteps
-        output shape: (batchsize, x=64, y=64, t=40, c=1)
-        """
+        self.lift  = nn.Linear(2, lifting_dim) # input channel is 2: (x, a(x))
+        self.fc1 = nn.Linear(lifting_dim, 2*lifting_dim)
+        self.fc2 = nn.Linear(2*lifting_dim, out_dim)
 
-        self.modes1 = modes1
-        self.modes2 = modes2
-        self.modes3 = modes3
-        self.width = width
-        self.padding = 6 # pad the domain if input is non-periodic
-        self.fc0 = nn.Linear(initial_step*num_channels, self.width)
-        # input channel is 12: the solution of the first 10 timesteps + 3 locations (u(1, x, y), ..., u(10, x, y),  x, y, t)
-
-        self.conv0 = SpectralConv3d(self.width, self.width, self.modes1, self.modes2, self.modes3)
-        self.conv1 = SpectralConv3d(self.width, self.width, self.modes1, self.modes2, self.modes3)
-        self.conv2 = SpectralConv3d(self.width, self.width, self.modes1, self.modes2, self.modes3)
-        self.conv3 = SpectralConv3d(self.width, self.width, self.modes1, self.modes2, self.modes3)
-        self.w0 = nn.Conv3d(self.width, self.width, 1)
-        self.w1 = nn.Conv3d(self.width, self.width, 1)
-        self.w2 = nn.Conv3d(self.width, self.width, 1)
-        self.w3 = nn.Conv3d(self.width, self.width, 1)
-        self.bn0 = torch.nn.BatchNorm3d(self.width)
-        self.bn1 = torch.nn.BatchNorm3d(self.width)
-        self.bn2 = torch.nn.BatchNorm3d(self.width)
-        self.bn3 = torch.nn.BatchNorm3d(self.width)
-
-        self.fc1 = nn.Linear(self.width, 128)
-        self.fc2 = nn.Linear(128, num_channels)
-
-    def forward(self, x, grid):
-        # x dim = [b, x1, x2, x3, t*v]
-        x = self.fc0(x)
-        x = x.permute(0, 4, 1, 2, 3)
+    def forward(self, a):
+        # a = (batch_size, grid_size, 1)
+        grid = self.get_grid(a.shape, a.device)
+        # grid = (batch_size, grid_size, 1)
+        z = torch.cat((a, grid), dim=-1)
+        # z = (batch_size, grid_size, 2) (2: (a(x), x))
         
-        x = F.pad(x, [0, self.padding]) # pad the domain if input is non-periodic
+        
+        # lift input to construct v
+        v = torch.einsum('...ij->...ji', self.lift(z))
+        # v = (batch_size = b, lifting_dim = d, grid_size = n)
+        
+        for layer in self.kernel_layers:
+            v = layer(v)
 
-        x1 = self.conv0(x)
-        x2 = self.w0(x)
-        x = x1 + x2
-        x = F.gelu(x)
+        # permute for final projections
+        v = v.permute(0,2,1)
+        # final projecting function
+        v = self.fc1(v)
+        v = F.softplus(v)
+        output = self.fc2(v)
 
-        x1 = self.conv1(x)
-        x2 = self.w1(x)
-        x = x1 + x2
-        x = F.gelu(x)
+        return output
 
-        x1 = self.conv2(x)
-        x2 = self.w2(x)
-        x = x1 + x2
-        x = F.gelu(x)
-
-        x1 = self.conv3(x)
-        x2 = self.w3(x)
-        x = x1 + x2
-
-        x = x[..., :-self.padding]
-        x = x.permute(0, 2, 3, 4, 1) # pad the domain if input is non-periodic
-        x = self.fc1(x)
-        x = F.gelu(x)
-        x = self.fc2(x)
-        return x.unsqueeze(-2)
+    def get_grid(self, shape, device):
+            # The grid of the solution
+            batchsize, size_x = shape[0], shape[1]
+            gridx = torch.tensor(np.linspace(0, self.grid_range, size_x), dtype=torch.float)
+            gridx = gridx.reshape(1, size_x, 1).repeat([batchsize, 1, 1])
+            return gridx.to(device)
