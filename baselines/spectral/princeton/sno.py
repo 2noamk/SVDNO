@@ -1,5 +1,6 @@
 import numpy as np
 import torch
+import copy
 import torch.nn as nn
 import torch.nn.functional as F
 import matplotlib.pyplot as plt
@@ -12,6 +13,22 @@ import sys
 sys.path.append('/u/noamkoren/SVDNO/')
 
 import torch
+
+def get_filter(theta, eigenfunctions):
+    """
+    Generate spectral filters based on the eigenfunctions and theta.
+    :param theta: Tensor of shape (k,) - learnable weights for each frequency mode
+    :param eigenfunctions: Tensor of shape (n, k) - eigenfunctions
+    :return: Tensor of shape (n, 1) - spectral filters
+    """
+    # Ensure theta is a column vector
+    theta = theta[:, None]  # shape: (k, 1)
+
+    # Compute the spectral filter as a linear combination of eigenfunctions
+    spectral_filter = torch.matmul(eigenfunctions, theta)  # shape: (n, 1)
+
+    return spectral_filter.squeeze()  # shape: (n,)
+
 
 def get_eigenfunctions(gridx: torch.Tensor, num_eigenfunc=4):
     """
@@ -42,22 +59,34 @@ def get_eigenfunctions(gridx: torch.Tensor, num_eigenfunc=4):
 
     return eigvals_sorted[:num_eigenfunc], eigvecs_sorted[:, :num_eigenfunc]
 
-def get_filter(theta, eigenfunctions):
+def circular_convolve_fft_vector(v_batch: torch.Tensor, psi_bank: torch.Tensor):
     """
-    Generate spectral filters based on the eigenfunctions and theta.
-    :param theta: Tensor of shape (k,) - learnable weights for each frequency mode
-    :param eigenfunctions: Tensor of shape (n, k) - eigenfunctions
-    :return: Tensor of shape (n, 1) - spectral filters
+    Perform circular convolution via FFT for a batch of vector-valued signals with multiple eigenfunctions.
+
+    Args:
+        v_batch: (B, d, N) input signals
+        psi_bank: (K, N) eigenfunctions
+
+    Returns:
+        convolved: (B, d, K, N), each entry is psi_k * v_b,d (circular conv)
     """
-    # Ensure theta is a column vector
-    theta = theta[:, None]  # shape: (k, 1)
+    B, d, N = v_batch.shape
+    K = psi_bank.shape[0]
 
-    # Compute the spectral filter as a linear combination of eigenfunctions
-    spectral_filter = torch.matmul(eigenfunctions, theta)  # shape: (n, 1)
+    # FFT: (B, d, N)
+    v_f = torch.fft.fft(v_batch)         # (B, d, N)
+    psi_f = torch.fft.fft(psi_bank)      # (K, N)
 
-    return spectral_filter.squeeze()  # shape: (n,)
- 
-"""The kernel operator class, maps v_{t} to v_{t+1}"""
+    # Reshape for broadcasting:
+    v_f = v_f.unsqueeze(2)               # (B, d, 1, N)
+    psi_f = psi_f.unsqueeze(0).unsqueeze(0)  # (1, 1, K, N)
+
+    # Element-wise multiplication in Fourier domain
+    product = v_f * psi_f                # (B, d, K, N)
+
+    convolved = torch.fft.ifft(product).real  # (B, d, K, N)
+    return convolved
+
 class KernelOperator1D(nn.Module):
     def __init__(self, lifting_dim, num_eigenfunc, eigenfunctions):
         """
@@ -68,53 +97,33 @@ class KernelOperator1D(nn.Module):
         """
         super(KernelOperator1D, self).__init__()
 
-        self.eigenfunctions = eigenfunctions  # shape: (n, k)
+        self.eigenfunctions = eigenfunctions.T  # shape: (k, n)
+        self.theta = Parameter(torch.randn(num_eigenfunc))
         # linear transform
         self.w_lin = nn.Linear(lifting_dim, lifting_dim)
         
-        self.theta_x = Parameter(torch.randn(num_eigenfunc))
-        self.theta_y = Parameter(torch.randn(num_eigenfunc))
-        
-    
-    def forward(self, v_t, domain):
-        self.filter_x = get_filter(self.theta_x, self.eigenfunctions)
-        self.filter_y = get_filter(self.theta_y, self.eigenfunctions)
-        
-        # First calculate inner product of filter_y * v_t 
-        # construct integrand-tensor  
-        # v_t = (batch_size = b, lifting_dim = d, grid_size = n)
-        # filter_y = (grid_size = n)
-        # integrand = (batch_size = b, lifting_dim = d, grid_size = n)
-        # dot multiply for fixed b, d: v_t[b,d,:] * filter_y[b,:], i,e; integrand[b, d, i] = v_t[b, d, i] * filter_y[i]
-        # outer product: integrand has dim: bdn
-        integrand = torch.einsum('n,bdn->bdn', self.filter_y, v_t)        
-        
-        # construct domain-of-integration tensor
-        # torch.ones_like(integrand) - a matrix of ones with integrand dimention
-        # domain = (batch_size = b, grid_size = n)
-        # The value from domain[b, n] is replicated along the d dimension, 
-        # so every element in the slice integration_domain[b, :, n] equals domain[b, n].
-        integration_domain = torch.einsum('bn, bdn->bdn', domain, torch.ones_like(integrand))
-        
-        # performs integration using the trapezoidal rule along the grid dim, dim 2, n, (start at dim 0).
-        # integral = (batch_size = b, d)
-        integral = torch.trapz(integrand, integration_domain, dim=-1)
-        
-        # calculate sat the end by psi 
-        # psi = (batch_size = b, lifting_dim = d, num_eigenfunc = l, grid_size = n)
-        # spectral_kernel = (batch_size = b, lifting_dim = d, grid_size = n)
-        spectral_kernel = torch.einsum('n, bd->bdn', self.filter_x, integral)
-        
+    def forward(self, v_t):
+
+        # Convolution: (b, d, k, n)
+        res = circular_convolve_fft_vector(v_t, self.eigenfunctions)
+
+        # Weighted sum over eigenfunctions: θᵢ * convᵢ
+        # (b, d, n) = sum over k of θ_k * res[..., k, :]
+        spectral_kernel = torch.sum(self.theta.view(1, 1, -1, 1) * res, dim=2)  # (b, d, n)
+
+
         # Do final non-linearity to find full kernel operation
         output = F.gelu((self.w_lin(v_t.permute(0,2,1))).permute(0,2,1) + spectral_kernel)
 
         return output
     
+
+
 """The full model"""
-class HNO1d(nn.Module):
+class SNO1d(nn.Module):
     def __init__(self, num_eigenfunctions=4, lifting_dim=64, grid_range=1, grid_size=1, 
-                 kernel_layers=4, out_dim=1, device='cuda'):
-        super(HNO1d, self).__init__()
+                 num_kernel_layers=4, out_dim=1, device='cuda'):
+        super(SNO1d, self).__init__()
 
         self.grid_range = grid_range 
         self.full_x_grid = torch.linspace(0, grid_range, grid_size).to(device)
@@ -123,15 +132,18 @@ class HNO1d(nn.Module):
         _, self.eigenfunctions = get_eigenfunctions(self.full_x_grid, num_eigenfunctions)
         self.eigenfunctions = self.eigenfunctions.detach()  # Make sure it's not part of autograd graph
 
-        self.kernel  = KernelOperator1D(lifting_dim, num_eigenfunctions, self.eigenfunctions)
-        self.kernel_layers = kernel_layers
+        self.num_kernel_layers = num_kernel_layers
+        self.kernel_layers = nn.ModuleList(
+            [
+                KernelOperator1D(lifting_dim, num_eigenfunctions, copy.deepcopy(self.eigenfunctions))
+                for _ in range(num_kernel_layers)
+            ]
+        )
+
         
         self.lift  = nn.Linear(2, lifting_dim) # input channel is 2: (x, a(x))
         self.fc1 = nn.Linear(lifting_dim, 2*lifting_dim)
         self.fc2 = nn.Linear(2*lifting_dim, out_dim)
-        
-        self.w = nn.ModuleList([nn.Linear(lifting_dim, lifting_dim) for _ in range(self.stu_layers)])
-
 
     def forward(self, a):
         # a = (batch_size, grid_size, 1)
@@ -140,16 +152,13 @@ class HNO1d(nn.Module):
         z = torch.cat((a, grid), dim=-1)
         # z = (batch_size, grid_size, 2) (2: (a(x), x))
         
-        domain = z[...,1]
-        # domain = (batch_size, grid_size)
         
         # lift input to construct v
         v = torch.einsum('...ij->...ji', self.lift(z))
         # v = (batch_size = b, lifting_dim = d, grid_size = n)
         
-
-        for _ in range(self.kernel_layers):
-            v = self.kernel(v, domain)
+        for layer in self.kernel_layers:
+            v = layer(v)
 
         # permute for final projections
         v = v.permute(0,2,1)
@@ -166,4 +175,3 @@ class HNO1d(nn.Module):
             gridx = torch.tensor(np.linspace(0, self.grid_range, size_x), dtype=torch.float)
             gridx = gridx.reshape(1, size_x, 1).repeat([batchsize, 1, 1])
             return gridx.to(device)
-

@@ -17,4 +17,5 @@
 *.hdf5
 *.bin
 *.tar.gz
+*.pt
 /u/noamkoren/SVDNO/data

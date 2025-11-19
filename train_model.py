@@ -15,13 +15,13 @@ sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
 from utils import LpLoss, MaxError
 
 
-def set_excel_path(data_name, mno=False, no_orth=False):
+def set_excel_path(data_name, model_name='svd', mno=False, no_orth=False):
     if mno:
         excel_path = f"/u/noamkoren/SVDNO/results/{data_name}_mno_log.xlsx"
     elif no_orth:
         excel_path = f"/u/noamkoren/SVDNO/results/{data_name}_no_orth_log.xlsx"
     else:
-        excel_path = f"/u/noamkoren/SVDNO/results/{data_name}_svd_log.xlsx"
+        excel_path = f"/u/noamkoren/SVDNO/results/{data_name}_{model_name}_log.xlsx"
     return excel_path
         
 def already_ran(
@@ -57,9 +57,9 @@ def already_ran(
 
 def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, loss_type, 
                   random_seed, max_retries=500, wait_seconds=2, last_test_loss=0, 
-                  last_test_orn=0, test_lm=0, gamma=0, step_size=0, mlp_type=None, mno=False, no_orth=False):
+                  last_test_orn=0, test_lm=0, gamma=0, step_size=0, mlp_type=None, mno=False, no_orth=False, model_name='svd'):
     
-    excel_path = set_excel_path(data_name=data_name, mno=mno, no_orth=no_orth)
+    excel_path = set_excel_path(data_name=data_name, model_name=model_name, mno=mno, no_orth=no_orth)
    
     log_data = {
         "num_eigenfunc": [num_eigenfunc],
@@ -139,8 +139,8 @@ def train_and_test(model, train_loader, test_loader,
             batch_size = y.shape[0]
             optimizer.zero_grad()
             
-            model_output = model(x)
-            if len(model_output) == 3:
+            model_output = model(x) 
+            if isinstance(model_output, (list, tuple)) and len(model_output) == 3:
                 orn_loss = True
                 out, gramm_phi, gramm_psi = model_output  
             else: 
@@ -187,7 +187,12 @@ def train_and_test(model, train_loader, test_loader,
             optimizer.step()
             train_mse += mse.item()
             train_l2 += l2.item()
-            train_orn += orn_s.item()
+            # train_orn += orn_s.item()
+            if isinstance(orn_s, torch.Tensor):
+                train_orn += orn_s.item()
+            else:
+                train_orn += float(orn_s)
+
          
          
         scheduler.step() # !!!  
@@ -249,7 +254,11 @@ def train_and_test(model, train_loader, test_loader,
                 else: 
                     orn_s = 0
                 
-                test_orn += orn_s.item()
+                if isinstance(orn_s, torch.Tensor):
+                    test_orn += orn_s.item()
+                else:
+                    test_orn += float(orn_s)
+
     
         
         train_mse /= len(train_loader)
@@ -313,7 +322,7 @@ def train_and_test(model, train_loader, test_loader,
 def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
                 ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
                 learning_rate, step_size, gamma, grid_size, in_channel, grid_range, mlp_type, kernel_layers=4, in_dim=1, out_dim=0, device='cuda',
-                loss_type='l2', y_normalizer=None, random_seed=0, plot=True, mno=False, no_orth=False):
+                loss_type='l2', y_normalizer=None, random_seed=0, plot=True, mno=False, no_orth=False, model_name='svd'):
     # if not no_random_seedturn
     
     model = model_class(
@@ -370,6 +379,7 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         mlp_type=mlp_type,
         mno=mno, 
         no_orth=no_orth,
+        model_name=model_name,
         )
 
 

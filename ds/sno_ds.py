@@ -1,13 +1,8 @@
 # coding=utf-8
 import torch
-import torch.nn as nn
-import torch.nn.functional as F
-from torch.nn.parameter import Parameter
-from torch.utils.data import TensorDataset, DataLoader, Dataset
 import numpy as np
 import os
 import sys
-import h5py
 
 from timeit import default_timer
 
@@ -25,7 +20,7 @@ import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument("--random_seed", type=int, default=0)
 parser.add_argument("--num_eigenfunctions", type=int, default=24)
-parser.add_argument("--lifting_dim", type=int, default=128)
+parser.add_argument("--lifting_dim", type=int, default=64)
 parser.add_argument("--kernel_layers", type=int, default=4)
 args = parser.parse_args()
 

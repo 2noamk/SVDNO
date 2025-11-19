@@ -1,121 +1,285 @@
-# coding=utf-8
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-from torch.nn.parameter import Parameter
-from torch.utils.data import TensorDataset, DataLoader, Dataset
-import numpy as np
-import os
-import sys
-import h5py
+#!/usr/bin/env python3
+"""
+STU1d on DS data
 
-from timeit import default_timer
+This is a drop-in sibling of svd1d_ds.py:
 
-sys.path.append("/u/noamkoren/SVDNO/")
-from read_data import read_single_data
+- Uses the SAME data loader: `read_mult_data` (deepONet-style DS data)
+- Uses the SAME training helper: `build_and_train_model`
+- Swaps the model from `SVD1d` to `STU1d` (spatial STU operator)
 
-sys.path.append("/u/noamkoren/SVDNO/baselines/")
-sys.path.append("/u/noamkoren/SVDNO/baselines/spectral/")
-from stu import *
-from train_baseline import *
+Invoke similarly to svd1d_ds.py, e.g.:
 
+    python stu_ac.py \
+        --data_path /u/noamkoren/SVDNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5.zip \
+        --num_eigenfunc 32 --H 18 --N_H 64 --lifting_dim 64
+"""
 
 import argparse
-
-parser = argparse.ArgumentParser()
-parser.add_argument("--random_seed", type=int, default=0)
-parser.add_argument("--num_eigenfunctions", type=int, default=16)
-parser.add_argument("--lifting_dim", type=int, default=128)
-parser.add_argument("--kernel_layers", type=int, default=4)
-parser.add_argument("--learning_rate", type=float, default=0.001)
-args = parser.parse_args()
-
-num_eigenfunctions = args.num_eigenfunctions
-lifting_dim = args.lifting_dim
-kernel_layers = args.kernel_layers
-learning_rate = args.learning_rate
-random_seed = args.random_seed
-
-torch.manual_seed(random_seed)
-np.random.seed(random_seed)
-import random
-random.seed(random_seed)
-if torch.cuda.is_available():
-    torch.cuda.manual_seed_all(random_seed)
-device = ('cuda' if torch.cuda.is_available() else 'cpu')
+import psutil
 import os
-os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+import sys
+import numpy as np
+import torch
+
+# Make sure your repo root is on the path
+sys.path.append("/u/noamkoren/SVDNO/")
+
+from read_data import read_single_data
+from train_model import build_and_train_model
+from utils import log_mem
+from stu1d import STU1d
 
 
+# =========================================================
+# CLI
+# =========================================================
 
-data_path = "/u/noamkoren/SVDNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5"
-data_name = 'ac'
+def get_args():
+    parser = argparse.ArgumentParser(description="STU1d on DS data (DeepONet-style).")
 
-batch_size = 50
-epochs = 500
-step_size = 100
-gamma = 0.5
-
-grid_range = 1
-in_channel = 2   # (a(x, y), x, t) for this case
-grid_size = 1024
-in_dim = 1
-out_dim = 101
-loss_type = 'l2'
-initial_step=1
-reduced_resolution=4
-reduced_resolution_t=1
-reduced_batch=1
-
-
-x_train, x_test, y_test, train_loader, test_loader = read_single_data(
-    file_path=data_path, 
-    batch_size=batch_size,
-    initial_step=initial_step,
-    reduced_resolution=reduced_resolution,
-    reduced_resolution_t=reduced_resolution_t,
-    reduced_batch=1,
-    test_ratio=0.1)
-
-ntrain=x_train.shape[0]
-ntest=x_test.shape[0]
-grid_size=x_test.shape[1]
-print(x_train.shape, x_test.shape, y_test.shape)
-
-model = STU1d(num_eigenfunctions=num_eigenfunctions, lifting_dim=lifting_dim, grid_range=grid_range, 
-              grid_size=grid_size, out_dim=out_dim, stu_layers=kernel_layers, device=device).to(device)
-
-
-last_test_loss, last_test_lm = train_and_test_grid(
-    model=model, 
-    train_loader=train_loader,
-    test_loader=test_loader, 
-    ntrain=ntrain, 
-    ntest=ntest, 
-    epochs=epochs,
-    batch_size=batch_size,
-    in_channels=in_channel,
-    learning_rate=learning_rate,
-    step_size=step_size, 
-    gamma=gamma, 
-    out_dim=out_dim,
-    loss_type=loss_type,
-    grid_size=grid_size,
-    add_grid=False,
-    device=device, 
+    # Data / paths
+    parser.add_argument(
+        "--data_path",
+        type=str,
+        default="/u/noamkoren/SVDNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5",
+        help="Path to the DS DeepONet HDF5 file.",
+    )
+    parser.add_argument(
+        "--data_name",
+        type=str,
+        default="ReacDiff",
+        help="Short name for logging / saving (same as in svd1d_ds).",
     )
 
-
-add_spectral_to_excel(
-    data_name=data_name, 
-    model_name='stu', 
-    num_eigenfunctions=num_eigenfunctions, 
-    lifting_dim=lifting_dim, 
-    last_test_loss=last_test_loss, 
-    last_test_lm=last_test_lm,
-    learning_rate=learning_rate, 
-    kernel_layers=kernel_layers
+    # Resolution & splitting
+    parser.add_argument(
+        "--reduced_resolution",
+        type=int,
+        default=4,
+        help="Spatial downsampling factor r (x -> x[::r]).",
     )
+    parser.add_argument(
+        "--reduced_resolution_t",
+        type=int,
+        default=1,
+        help="Temporal downsampling factor r_t (t -> t[::r_t]).",
+    )
+    parser.add_argument(
+        "--initial_step",
+        type=int,
+        default=1,
+        help="Number of initial time steps used as input (as in svd1d_ds).",
+    )
+    parser.add_argument(
+        "--test_ratio",
+        type=float,
+        default=0.1,
+        help="Fraction of seeds used for test set (as in read_mult_data).",
+    )
+
+    # SVD/STU "spectral" hyper-params (we reuse them in STU)
+    parser.add_argument(
+        "--num_eigenfunc",
+        type=int,
+        default=32,
+        help="Number of eigenfunctions / STU modes (k_space).",
+    )
+    parser.add_argument(
+        "--H",
+        type=int,
+        default=18,
+        help="Rank parameter H (kept for interface compatibility; unused inside STU).",
+    )
+    parser.add_argument(
+        "--N_H",
+        type=int,
+        default=64,
+        help="Rank parameter N_H (kept for interface compatibility; unused inside STU).",
+    )
+    parser.add_argument(
+        "--lifting_dim",
+        type=int,
+        default=64,
+        help="Latent width C in STU; matches SVD1d lifting_dim.",
+    )
+    parser.add_argument(
+        "--kernel_layers",
+        type=int,
+        default=4,
+        help="Number of stacked STU spatial layers (depth_space).",
+    )
+
+    # Optim / training
+    parser.add_argument(
+        "--epochs",
+        type=int,
+        default=500,
+        help="Number of training epochs.",
+    )
+    parser.add_argument(
+        "--batch_size",
+        type=int,
+        default=50,
+        help="Mini-batch size.",
+    )
+    parser.add_argument(
+        "--learning_rate",
+        type=float,
+        default=1e-3,
+        help="Initial learning rate (Adam).",
+    )
+    parser.add_argument(
+        "--step_size",
+        type=int,
+        default=100,
+        help="Step size for LR scheduler (StepLR).",
+    )
+    parser.add_argument(
+        "--gamma",
+        type=float,
+        default=0.5,
+        help="LR decay factor for StepLR.",
+    )
+    parser.add_argument(
+        "--loss_type",
+        type=str,
+        default="l2",
+        choices=["l2", "l1"],
+        help="Loss to use inside train_and_test (same as SVD code).",
+    )
+
+    # Misc
+    parser.add_argument(
+        "--random_seed",
+        type=int,
+        default=0,
+        help="Random seed.",
+    )
+    parser.add_argument(
+        "--no_plot",
+        action="store_true",
+        help="Disable plotting in build_and_train_model.",
+    )
+
+    return parser.parse_args()
+
+
+# =========================================================
+# Main
+# =========================================================
+
+def main():
+    args = get_args()
+
+    # Device
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"[INFO] Using device: {device}")
+
+    # Seeding
+    torch.manual_seed(args.random_seed)
+    np.random.seed(args.random_seed)
+
+    # -----------------------------------------------------
+    # 1) Load DS DeepONet-style data
+    # -----------------------------------------------------
+    print(f"[INFO] Loading DS data from: {args.data_path}")
+
+    
+    x_train, x_test, y_test, train_loader, test_loader = read_single_data(
+        file_path= args.data_path, 
+        batch_size=args.batch_size,
+        initial_step=args.initial_step,
+        reduced_resolution=args.reduced_resolution,
+        reduced_resolution_t=args.reduced_resolution_t,
+        reduced_batch=1,
+        test_ratio=args.test_ratio,
+        )
+        
+    
+
+    print(f"[INFO] x_train.shape: {x_train.shape}")
+    print(f"[INFO] x_test.shape:  {x_test.shape}")
+    print(f"[INFO] y_test.shape:  {y_test.shape}")
+
+    # DeepONet 1D case: x is (N, X, in_dim), y is (N, X, out_dim)
+    if x_train.ndim != 3 or y_test.ndim != 3:
+        raise RuntimeError(
+            f"Expected 1D spatial DeepONet data: x,y ∈ ℝ^{'{N×X×C}'}, "
+            f"got x_train {x_train.shape}, y_test {y_test.shape}"
+        )
+
+    N_train = x_train.shape[0]
+    N_test = x_test.shape[0]
+    grid_size = x_train.shape[1]
+    in_dim = x_train.shape[-1]
+    out_dim = y_test.shape[-1]
+
+    print(f"[INFO] N_train={N_train}, N_test={N_test}")
+    print(f"[INFO] grid_size={grid_size}, in_dim={in_dim}, out_dim={out_dim}")
+
+    # For consistency with svd1d_ds:
+    #   grid_range is usually 1.0 for x ∈ [0,1].
+    grid_range = 1.0
+    in_channel = in_dim
+
+    # -----------------------------------------------------
+    # 2) Define STU model class for the training helper
+    # -----------------------------------------------------
+    model_class = STU1d
+
+    # If you want to log memory as in the SVD script
+    proc = psutil.Process(os.getpid())
+    log_mem("[STU1d-DS] before training", proc)
+
+    # -----------------------------------------------------
+    # 3) Train via the generic SVD training pipeline
+    # -----------------------------------------------------
+    print("[INFO] Starting training (STU1d)...")
+    model, train_hist, test_hist = build_and_train_model(
+        data_name=args.data_name,
+        model_class=model_class,
+        x_test=x_test,
+        y_test=y_test,
+        train_loader=train_loader,
+        test_loader=test_loader,
+        ntrain=N_train,
+        ntest=N_test,
+        num_eigenfunc=args.num_eigenfunc,
+        H=args.H,
+        N_H=args.N_H,
+        lifting_dim=args.lifting_dim,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        learning_rate=args.learning_rate,
+        step_size=args.step_size,
+        gamma=args.gamma,
+        grid_size=grid_size,
+        in_channel=in_channel,
+        grid_range=grid_range,
+        mlp_type=None,                  # SVD-specific; STU1d ignores it
+        kernel_layers=args.kernel_layers,
+        in_dim=in_dim,
+        out_dim=out_dim,
+        device=device,
+        loss_type=args.loss_type,
+        y_normalizer=None,
+        random_seed=args.random_seed,
+        plot=not args.no_plot,
+        mno=False,
+        no_orth=True,                   # orthogonality regularization is SVD-specific
+        model_name='stu1d_ac',
+    )
+
+    log_mem("[STU1d-DS] after training", proc)
+    print("[INFO] Training finished.")
+
+
+if __name__ == "__main__":
+    main()
+
+
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 -o /u/noamkoren/SVDNO/baselines/spectral/ac1_stu.txt python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/ac_stu.txt python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac.py
+
 """
