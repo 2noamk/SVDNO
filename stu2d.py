@@ -17,63 +17,16 @@ from scipy.linalg import hilbert
 
 
 @torch.no_grad()
-def build_stu_basis_rfft_1d(
-    filter_len: int,
-    k: int,
-    basis: str = "hilbert",
-    cache_dir: str | Path = "./basis_cache",
-) -> torch.Tensor:
-    """
-    Build top-K eigenvectors of the Hilbert matrix in the frequency domain.
-
-    Returns
-    -------
-    Phi_f : (K, T_r) complex64
-        RFFT of the selected eigenvectors, where T_r = filter_len//2 + 1.
-    """
-    L = int(filter_len)
-    assert 1 <= k <= L
-    basis = basis.lower()
-    assert basis == "hilbert"
-
-    cache_dir = Path(cache_dir)
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_path = cache_dir / f"{basis}_rfft_L{L}.pt"
-
-    if cache_path.exists():
-        payload = torch.load(cache_path, map_location="cpu")
-        w = payload["eigvals"]
-        V_f = payload["eigvecs_rfft"]
-        T_r = L // 2 + 1
-        assert isinstance(w, torch.Tensor) and w.ndim == 1 and w.numel() == L
-        assert isinstance(V_f, torch.Tensor) and V_f.shape == (L, T_r)
-    else:
-        Z = torch.tensor(hilbert(L), dtype=torch.float64)
-        w, V = torch.linalg.eigh(Z)               # ascending λ
-        V_t = V.T                                 # (L, L)
-        V_f = torch.fft.rfft(V_t, n=L, dim=-1)    # (L, T_r)
-        payload = {
-            "eigvals": w.cpu(),
-            "eigvecs_rfft": V_f.to(torch.complex64).cpu(),
-        }
-        torch.save(payload, cache_path)
-
-    idx = torch.argsort(w, descending=True)[:k]
-    Phi_f = V_f[idx]  # (K, T_r)
-    return Phi_f.to(torch.complex64)
-
-
-@torch.no_grad()
 def build_stu_basis_rfft_2d(
-    H: int,
-    W: int,
+    G_x: int,
+    G_y: int,
     kx: int,
     ky: int,
     basis: str = "hilbert",
     cache_dir: str | Path = "./basis_cache",
 ) -> torch.Tensor:
     """
-    Build a separable 2D STU basis on an H×W grid in the frequency domain.
+    Build a separable 2D STU basis on an G_x×G_y grid in the frequency domain.
 
     We first build 1D Hilbert bases along each axis (spatial domain),
     then form outer products to get 2D eigenfunctions phi_{i,j}(x,y),
@@ -81,21 +34,21 @@ def build_stu_basis_rfft_2d(
 
     Returns
     -------
-    Phi_f : (K, H, W_r) complex64
+    Phi_f : (K, G_x, G_y_r) complex64
         2D RFFT of the selected eigenfunctions, where K = kx*ky,
-        and W_r = W//2 + 1.
+        and G_y_r = G_y//2 + 1.
     """
-    H = int(H)
-    W = int(W)
+    G_x = int(G_x)
+    G_y = int(G_y)
     kx = int(kx)
     ky = int(ky)
-    assert H > 0 and W > 0
-    assert kx >= 1 and kx <= H
-    assert ky >= 1 and ky <= W
+    assert G_x > 0 and G_y > 0
+    assert kx >= 1 and kx <= G_x
+    assert ky >= 1 and ky <=G_y
 
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_path = cache_dir / f"{basis}_rfft2d_H{H}_W{W}_kx{kx}_ky{ky}.pt"
+    cache_path = cache_dir / f"{basis}_rfft2d_G_x{G_x}_G_y{G_y}_kx{kx}_ky{ky}.pt"
 
     if cache_path.exists():
         payload = torch.load(cache_path, map_location="cpu")
@@ -103,35 +56,35 @@ def build_stu_basis_rfft_2d(
         return Phi_f.to(torch.complex64)
 
     # Build 1D Hilbert eigenvectors in spatial domain for each axis
-    Zx = torch.tensor(hilbert(H), dtype=torch.float64)
-    wx, Vx = torch.linalg.eigh(Zx)   # (H,), (H,H)
+    Zx = torch.tensor(hilbert(G_x), dtype=torch.float64)
+    wx, Vx = torch.linalg.eigh(Zx)   # (G_x,), (G_x,G_x)
     idx_x = torch.argsort(wx, descending=True)[:kx]
-    Vx_top = Vx.T[idx_x]            # (kx, H)
+    Vx_top = Vx.T[idx_x]            # (kx, G_x)
 
-    Zy = torch.tensor(hilbert(W), dtype=torch.float64)
-    wy, Vy = torch.linalg.eigh(Zy)  # (W,), (W,W)
+    Zy = torch.tensor(hilbert(G_y), dtype=torch.float64)
+    wy, Vy = torch.linalg.eigh(Zy)  # (G_y,), (G_y,G_y)
     idx_y = torch.argsort(wy, descending=True)[:ky]
-    Vy_top = Vy.T[idx_y]            # (ky, W)
+    Vy_top = Vy.T[idx_y]            # (ky, G_y)
 
     # Build separable 2D basis functions and take rfft2
-    W_r = W // 2 + 1
+    G_y_r = G_y // 2 + 1
     K = kx * ky
-    Phi_f = torch.empty((K, H, W_r), dtype=torch.complex64)
+    Phi_f = torch.empty((K, G_x, G_y_r), dtype=torch.complex64)
 
     k_idx = 0
     for i in range(kx):
         for j in range(ky):
-            phi_x = Vx_top[i]  # (H,)
-            phi_y = Vy_top[j]  # (W,)
-            phi_2d = torch.outer(phi_x, phi_y)  # (H, W)
-            phi_f_2d = torch.fft.rfft2(phi_2d, s=(H, W))  # (H, W_r)
+            phi_x = Vx_top[i]  # (G_x,)
+            phi_y = Vy_top[j]  # (G_y,)
+            phi_2d = torch.outer(phi_x, phi_y)  # (G_x, G_y)
+            phi_f_2d = torch.fft.rfft2(phi_2d, s=(G_x, G_y))  # (G_x, G_y_r)
             Phi_f[k_idx] = phi_f_2d.to(torch.complex64)
             k_idx += 1
 
     payload = {
         "eigfuncs_rfft2d": Phi_f.cpu(),
-        "H": H,
-        "W": W,
+        "G_x": G_x,
+        "G_y": G_y,
         "kx": kx,
         "ky": ky,
     }
@@ -150,7 +103,7 @@ class ChannelMatrixBank2D(nn.Module):
       for each mode k, W_k ∈ R^{C×C}.
 
     Forward:
-      U: (B, C, K, H, W) -> Y: (B, C, K, H, W)
+      U: (B, C, K, G_x, G_y) -> Y: (B, C, K, G_x, G_y)
     """
     def __init__(self, C: int, K: int):
         super().__init__()
@@ -160,7 +113,7 @@ class ChannelMatrixBank2D(nn.Module):
         nn.init.kaiming_uniform_(self.weight, a=math.sqrt(5))
 
     def forward(self, U: torch.Tensor) -> torch.Tensor:
-        B, Cin, K, H, W = U.shape
+        B, Cin, K, G_x, G_y = U.shape
         assert Cin == self.C and K == self.K
         W_param = self.weight
         if U.dtype != W_param.dtype:
@@ -174,19 +127,19 @@ class STULayerC2D(nn.Module):
     Single STU layer on a 2D torus (circular conv via 2D FFT).
 
     Input / Output:
-      x: (B, C, H, W)
+      x: (B, C, G_x, G_y)
     """
-    def __init__(self, C: int, H: int, W: int, Phi_f: torch.Tensor):
+    def __init__(self, C: int, G_x: int, G_y: int, Phi_f: torch.Tensor):
         super().__init__()
-        assert Phi_f.ndim == 3, "Phi_f must be (K, H, W_r)"
-        K, H_r, W_r = Phi_f.shape
-        assert H_r == H, f"H mismatch: {H_r} vs {H}"
+        assert Phi_f.ndim == 3, "Phi_f must be (K, G_x, G_y_r)"
+        K, G_x_r, G_y_r = Phi_f.shape
+        assert G_x_r == G_x, f"G_x mismatch: {G_x_r} vs {G_x}"
 
         self.C = int(C)
-        self.H = int(H)
-        self.W = int(W)
+        self.G_x = int(G_x)
+        self.G_y = int(G_y)
         self.K = int(K)
-        self.W_r = int(W_r)
+        self.G_y_r = int(G_y_r)
 
         # complex basis in frequency domain
         self.register_buffer("Phi_f", Phi_f.clone())
@@ -203,32 +156,32 @@ class STULayerC2D(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        x: (B, C, H, W)
+        x: (B, C, G_x, G_y)
         """
-        B, C, H, W = x.shape
-        assert C == self.C and H == self.H and W == self.W
+        B, C, G_x, G_y = x.shape
+        assert C == self.C and G_x == self.G_x and G_y == self.G_y
 
         if x.dtype != torch.float32:
             x = x.to(torch.float32)
 
-        # LayerNorm over channels, keep shape (B, C, H, W)
-        z = self.norm(x.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)  # (B, C, H, W)
+        # LayerNorm over channels, keep shape (B, C, G_x, G_y)
+        z = self.norm(x.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)  # (B, C, G_x, G_y)
 
         # 2D RFFT over spatial dimensions
-        Xf = torch.fft.rfft2(z, dim=(-2, -1))  # (B, C, H, W_r)
+        Xf = torch.fft.rfft2(z, dim=(-2, -1))  # (B, C, G_x, G_y_r) What is G_y_r, why not G_x_r also?
 
         # Project onto K modes with Phi_f:
-        #   Xf (B, C, 1, H, W_r) * Phi_f^* (1, 1, K, H, W_r)
-        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (B, C, K, H, W_r)
+        #   Xf (B, C, 1, G_x, G_y_r) * Phi_f^* (1, 1, K, G_x, G_y_r)
+        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (B, C, K, G_x, G_y_r) what exactly does this do?
 
         # Back to spatial domain (circular) via inverse rfft2
-        U = torch.fft.irfft2(Uf, s=(self.H, self.W), dim=(-2, -1))  # (B, C, K, H, W)
+        U = torch.fft.irfft2(Uf, s=(self.G_x, self.G_y), dim=(-2, -1))  # (B, C, K, G_x, G_y)
 
         # Per-mode channel mixing
-        U_mix = self.W_modes(U)  # (B, C, K, H, W)
+        U_mix = self.W_modes(U)  # (B, C, K, G_x, G_y)
 
         # Aggregate over modes
-        S = U_mix.sum(dim=2)  # (B, C, H, W)
+        S = U_mix.sum(dim=2)  # (B, C, G_x, G_y)
 
         # GLU
         V = self.glu_val(S)
@@ -248,8 +201,8 @@ def local_patchify_2d(x: torch.Tensor, kernel_size: int = 1, dilation: int = 1) 
     """
     Build local 2D patches by circularly shifting the signal.
 
-    x: (B, C_in, H, W)
-    Returns: (B, C_in * kernel_size^2, H, W)
+    x: (B, C_in, G_x, G_y)
+    Returns: (B, C_in * kernel_size^2, G_x, G_y)
     """
     assert x.dim() == 4
     assert kernel_size >= 1 and kernel_size % 2 == 1
@@ -258,7 +211,7 @@ def local_patchify_2d(x: torch.Tensor, kernel_size: int = 1, dilation: int = 1) 
     if kernel_size == 1:
         return x
 
-    B, C, H, W = x.shape
+    B, C, G_x, G_y = x.shape
     radius = kernel_size // 2
     shifts: List[Tuple[int, int]] = []
     for dy in range(-radius, radius + 1):
@@ -268,7 +221,7 @@ def local_patchify_2d(x: torch.Tensor, kernel_size: int = 1, dilation: int = 1) 
     patches = []
     for (dy, dx) in shifts:
         patches.append(torch.roll(x, shifts=(dy, dx), dims=(-2, -1)))
-    return torch.cat(patches, dim=1)  # (B, C * kernel_size^2, H, W)
+    return torch.cat(patches, dim=1)  # (B, C * kernel_size^2, G_x, G_y)
 
 
 def _make_activation(name: Optional[str]) -> nn.Module:
@@ -288,7 +241,7 @@ def _make_activation(name: Optional[str]) -> nn.Module:
 
 class LocalLift2D(nn.Module):
     """
-    Local lifting from (B, C_in, H, W) → (B, C_out, H, W).
+    Local lifting from (B, C_in, G_x, G_y) → (B, C_out, G_x, G_y).
 
     kind = "linear": Conv2d with circular padding and kernel_size k
     kind = "mlp":    patchify (neighbors) + 1×1 conv MLP over channels
@@ -369,22 +322,23 @@ class PositionalEmbedding2D(nn.Module):
     kind = "grid": append two normalized coordinate channels in [0,1]
     kind = None: identity
     """
-    def __init__(self, kind: Optional[str] = "grid"):
+    def __init__(self, kind: Optional[str] = "grid", grid_range=1.0):
         super().__init__()
         self.kind = None if kind is None else str(kind).lower()
         assert self.kind in {None, "grid"}
+        self.grid_range = grid_range
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: (B, C, H, W)
+        # x: (B, C, G_x, G_y)
         if self.kind is None:
             return x
-        B, C, H, W = x.shape
+        B, C, G_x, G_y = x.shape
         device, dtype = x.device, x.dtype
-        ys = torch.linspace(0, 1.0, H, device=device, dtype=dtype)
-        xs = torch.linspace(0, 1.0, W, device=device, dtype=dtype)
-        yy, xx = torch.meshgrid(ys, xs, indexing="ij")  # (H, W)
-        yy = yy.expand(B, 1, H, W)
-        xx = xx.expand(B, 1, H, W)
+        ys = torch.linspace(0, self.grid_range, G_x, device=device, dtype=dtype)
+        xs = torch.linspace(0, self.grid_range, G_y, device=device, dtype=dtype)
+        yy, xx = torch.meshgrid(ys, xs, indexing="ij")  # (G_x, G_y)
+        yy = yy.expand(B, 1, G_x, G_y)
+        xx = xx.expand(B, 1, G_x, G_y)
         return torch.cat([x, yy, xx], dim=1)
 
 
@@ -398,14 +352,13 @@ class StackedSTU2D_SpatialOnly(nn.Module):
     Spatial-only STU stack for 2D inputs.
 
     I/O:
-      forward(a): a (B, C_in, H, W) -> (B, C_out, H, W)
-      or
-      forward(a): a (B, n_hist, C_in, H, W) (will use last frame)
+      forward(a): a (B, C_in, G_x, G_y) -> (B, C_out, G_x, G_y)
     """
     def __init__(
         self,
-        H: int,
-        W: int,
+        G_x: int,
+        G_y: int,
+        grid_range: float,
         in_ch: int,
         out_ch: int,
         *,
@@ -417,8 +370,9 @@ class StackedSTU2D_SpatialOnly(nn.Module):
         lift_cfg: Optional[dict] = None,
     ):
         super().__init__()
-        self.H = int(H)
-        self.W = int(W)
+        self.G_x = int(G_x)
+        self.G_y = int(G_y)
+        self.grid_range = float(grid_range)
         self.in_ch = int(in_ch)
         self.out_ch = int(out_ch)
         self.C = int(C)
@@ -427,7 +381,7 @@ class StackedSTU2D_SpatialOnly(nn.Module):
 
         # Positional embedding
         pe_kind = None if pos_embed_cfg is None else pos_embed_cfg.get("kind", "grid")
-        self.pos_embed = PositionalEmbedding2D(kind=pe_kind)
+        self.pos_embed = PositionalEmbedding2D(kind=pe_kind, grid_range=self.grid_range)
         pe_extra = 0 if pe_kind in (None, "none") else 2  # (y,x)
 
         # Lifting
@@ -449,8 +403,8 @@ class StackedSTU2D_SpatialOnly(nn.Module):
         k_side = max(1, int(math.sqrt(self.k_space)))
         kx = ky = k_side
         Phi_x = build_stu_basis_rfft_2d(
-            H=self.H,
-            W=self.W,
+            G_x=self.G_x,
+            G_y=self.G_y,
             kx=kx,
             ky=ky,
             basis="hilbert",
@@ -462,7 +416,7 @@ class StackedSTU2D_SpatialOnly(nn.Module):
             self.k_space = K_eff
 
         self.layers = nn.ModuleList([
-            STULayerC2D(C=self.C, H=self.H, W=self.W, Phi_f=Phi_x)
+            STULayerC2D(C=self.C, G_x=self.G_x, G_y=self.G_y, Phi_f=Phi_x)
             for _ in range(self.depth_space)
         ])
 
@@ -471,25 +425,19 @@ class StackedSTU2D_SpatialOnly(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Accept either:
-          - x: (B, C_in, H, W)
-          - x: (B, n_hist, C_in, H, W)    (will use last frame)
+          - x: (B, C_in, G_x, G_y)
         """
-        if x.dim() == 5:
-            # (B, n_hist, C_in, H, W) -> last frame
-            x = x[:, -1]  # (B, C_in, H, W)
-
         assert x.dim() == 4, f"Expected 4D input, got {x.shape}"
-        B, C, H, W = x.shape
-        assert C == self.in_ch and H == self.H and W == self.W, \
-            f"Expected (B,{self.in_ch},{self.H},{self.W}), got {x.shape}"
+        B, C, G_x, G_y = x.shape
+        assert C == self.in_ch and G_x == self.G_x and G_y == self.G_y, \
+            f"Expected (B,{self.in_ch},{self.G_x},{self.G_y}), got {x.shape}"
 
-        h = self.pos_embed(x)
-        h = self.lift(h)
+        h = self.pos_embed(x) # (B, C_in + pe_extra (2), G_x, G_y)
+        h = self.lift(h)    # (B, C, G_x, G_y)
         for layer in self.layers:
             h = layer(h)
         y = self.head(h)
-        return y  # (B, C_out, H, W)
+        return y  # (B, C_out, G_x, G_y)
 
 
 # =========================================================
@@ -513,80 +461,73 @@ class STU2d(nn.Module):
         modes1 * modes2 as a proxy for k_space (number of STU modes).
     width : int
         Latent channel dimension C.
-    initial_step : int
-        Kept for interface compatibility (ignored here).
     """
     def __init__(
         self,
-        in_channels: int,
-        out_channels: int,
-        modes1: int = 12,
-        modes2: int = 12,
-        width: int = 64,
-        initial_step: int = 10,
-        H: Optional[int] = None,
-        W: Optional[int] = None,
-        basis_cache: str | Path = "./basis_cache",
+        in_channel: int,
+        num_eigenfunc: int,
+        H: int,
+        N_H: int,
+        lifting_dim: int,
+        grid_range: float,
+        grid_size: int,
+        kernel_layers: int = 4,
+        out_dim: int = 0,
+        mlp_type=None,
+        device: str = "cuda",
     ):
         super().__init__()
-        self.in_channels = int(in_channels)
-        self.out_channels = int(out_channels)
-        self.modes1 = int(modes1)
-        self.modes2 = int(modes2)
-        self.width = int(width)
-        self.initial_step = int(initial_step)
-        self.basis_cache = basis_cache
+        self.in_channels = int(in_channel)
+        self.out_dim = int(out_dim)
+        self.num_eigenfunc = int(num_eigenfunc)
+        self.lifting_dim = int(lifting_dim)
 
-        # H, W may not be known at construction time, so we lazily
+        # G_x, G_y may not be known at construction time, so we lazily
         # initialize the core on the first forward call.
-        self._H = None if H is None else int(H)
-        self._W = None if W is None else int(W)
-        self.core: Optional[StackedSTU2D_SpatialOnly] = None
-
-    def _build_core(self, H: int, W: int, device: torch.device):
-        k_space = max(1, self.modes1 * self.modes2) # What is K space??
+        self.G_x, self.G_y = grid_size
+        
+        k_space = max(1, self.num_eigenfunc * self.num_eigenfunc)
+        
+        basis_cache = os.path.join(
+            os.path.dirname(__file__),
+            "basis_cache"
+        )
+        
         self.core = StackedSTU2D_SpatialOnly(
-            H=H,
-            W=W,
+            G_x=self.G_x,
+            G_y=self.G_y,
+            grid_range=grid_range,
             in_ch=self.in_channels,
-            out_ch=self.out_channels,
-            C=self.width,
-            depth_space=4,  # same as FNO2d (4 spectral layers)
+            out_ch=self.out_dim,
+            C=self.lifting_dim,
+            depth_space=kernel_layers,
             k_space=k_space, 
-            basis_cache=self.basis_cache,
+            basis_cache=basis_cache,
             pos_embed_cfg={"kind": "grid"},
             lift_cfg={
                 "kind": "linear",
                 "kernel_size": 5,
                 "dilation": 1,
-                "hidden": [self.width, self.width],
+                "hidden": [self.lifting_dim, self.lifting_dim],
                 "act": "gelu",
                 "dropout": 0.0,
                 "norm": "group",
             },
         )
-        self.core.to(device)
 
     def forward(self, x: torch.Tensor, grid: Optional[torch.Tensor] = None) -> torch.Tensor:
         """
-        x: (B, H, W, C_in)
-           Same as FNO2d (solution history + optional coordinates).
-        grid: ignored; we provide our own positional encoding.
+        x: (B, G_x, G_y, C_in)
 
         Returns
         -------
-        y: (B, H, W, C_out)
+        y: (B, G_x, G_y, C_out)
         """
-        assert x.dim() == 4, f"Expected (B,H,W,C_in), got {x.shape}"
-        B, H, W, Cin = x.shape
+        assert x.dim() == 4, f"Expected (B,G_x,G_y,C_in), got {x.shape}"
+        B, G_x, G_y, Cin = x.shape
         assert Cin == self.in_channels, f"in_channels mismatch: {Cin} vs {self.in_channels}"
-
-        if self.core is None:
-            self._build_core(H, W, x.device)
-
-        # Reorder to (B, C_in, H, W)
-        x_ch_first = x.permute(0, 3, 1, 2).contiguous()
-        y = self.core(x_ch_first)  # (B, C_out, H, W)
-        # Back to (B, H, W, C_out)
-        return y.permute(0, 2, 3, 1).contiguous()
+        
+        x_ch_first = x.permute(0, 3, 1, 2).contiguous() # (B, C_in, G_x, G_y)
+        y = self.core(x_ch_first)  # (B, C_out, G_x, G_y)
+        return y.permute(0, 2, 3, 1).contiguous() # (B, G_x, G_y, C_out)
 

@@ -26,8 +26,8 @@ def build_stu_basis_rfft(
 
     Returns
     -------
-    Phi_f : (K, T_r) complex64
-        RFFT of the selected eigenvectors, where T_r = filter_len//2 + 1.
+    Phi_f : (K, G_r) complex64
+        RFFT of the selected eigenvectors, where G_r = filter_len//2 + 1.
     """
     L = int(filter_len)
     assert 1 <= k <= L
@@ -42,14 +42,14 @@ def build_stu_basis_rfft(
         payload = torch.load(cache_path, map_location="cpu")
         w = payload["eigvals"]
         V_f = payload["eigvecs_rfft"]
-        T_r = L // 2 + 1
+        G_r = L // 2 + 1
         assert isinstance(w, torch.Tensor) and w.ndim == 1 and w.numel() == L
-        assert isinstance(V_f, torch.Tensor) and V_f.shape == (L, T_r)
+        assert isinstance(V_f, torch.Tensor) and V_f.shape == (L, G_r)
     else:
         Z = torch.tensor(hilbert(L), dtype=torch.float64)
         w, V = torch.linalg.eigh(Z)           # ascending λ
         V_t = V.T                             # (L, L)
-        V_f = torch.fft.rfft(V_t, n=L, dim=-1)  # (L, T_r)
+        V_f = torch.fft.rfft(V_t, n=L, dim=-1)  # (L, G_r)
         payload = {
             "eigvals": w.cpu(),
             "eigvecs_rfft": V_f.to(torch.complex64).cpu()
@@ -57,7 +57,7 @@ def build_stu_basis_rfft(
         torch.save(payload, cache_path)
 
     idx = torch.argsort(w, descending=True)[:k]
-    Phi_f = V_f[idx]  # (K, T_r)
+    Phi_f = V_f[idx]  # (K, G_r)
     return Phi_f.to(torch.complex64)
 
 
@@ -81,7 +81,7 @@ class ChannelMatrixBank(nn.Module):
         nn.init.kaiming_uniform_(self.weight, a=math.sqrt(5))
 
     def forward(self, U: torch.Tensor) -> torch.Tensor:
-        B, Cin, K, T = U.shape
+        B, Cin, K, G = U.shape
         assert Cin == self.C and K == self.K
         W = self.weight
         if U.dtype != W.dtype:
@@ -97,15 +97,15 @@ class STULayerC(nn.Module):
     Input / Output:
       x: (B, C, T)
     """
-    def __init__(self, C: int, T: int, Phi_f: torch.Tensor):
+    def __init__(self, C: int, G: int, Phi_f: torch.Tensor):
         super().__init__()
         assert Phi_f.ndim == 2
-        K, T_r = Phi_f.shape
+        K, G_r = Phi_f.shape
 
         self.C = int(C)
-        self.T = int(T)
+        self.G = int(G)
         self.K = int(K)
-        self.T_r = int(T_r)
+        self.G_r = int(G_r)
 
         # complex basis in frequency domain
         self.register_buffer("Phi_f", Phi_f.clone())
@@ -122,32 +122,32 @@ class STULayerC(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        x: (B, C, T)
+        x: (B, C, G)
         """
-        B, C, T = x.shape
-        assert C == self.C and T == self.T
+        B, C, G = x.shape
+        assert C == self.C and G == self.G
 
         if x.dtype != torch.float32:
             x = x.to(torch.float32)
 
-        # LayerNorm over channels, keep shape (B, C, T)
+        # LayerNorm over channels, keep shape (B, C, G)
         z = self.norm(x.transpose(1, 2)).transpose(1, 2)
 
         # RFFT over time dimension
-        Xf = torch.fft.rfft(z, dim=-1)  # (B, C, T_r)
+        Xf = torch.fft.rfft(z, dim=-1)  # (B, C, G_r)
 
         # Project onto K modes with Phi_f:
-        #   Xf (B, C, 1, T_r) * Phi_f^* (1, 1, K, T_r)
-        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (B, C, K, T_r)
+        #   Xf (B, C, 1, G_r) * Phi_f^* (1, 1, K, G_r)
+        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (B, C, K, G_r)
 
         # Back to time domain (circular)
-        U = torch.fft.irfft(Uf, n=self.T, dim=-1)  # (B, C, K, T)
+        U = torch.fft.irfft(Uf, n=self.G, dim=-1)  # (B, C, K, G)
 
         # Per-mode channel mixing
-        U_mix = self.W(U)  # (B, C, K, T)
+        U_mix = self.W(U)  # (B, C, K, G)
 
         # Aggregate over modes
-        S = U_mix.sum(dim=2)  # (B, C, T)
+        S = U_mix.sum(dim=2)  # (B, C, G)
 
         # GLU
         V = self.glu_val(S)
@@ -155,7 +155,7 @@ class STULayerC(nn.Module):
         out = V * G
 
         # Residual
-        return x + out
+        return x + out  # (B, C, G)
 
 
 # =========================================================
@@ -191,7 +191,7 @@ def local_patchify_1d(x: torch.Tensor, kernel_size: int = 1, dilation: int = 1) 
     if kernel_size == 1:
         return x
 
-    B, Cin, T = x.shape
+    B, Cin, G = x.shape
     half = kernel_size // 2
     patches = []
     for i in range(-half, half + 1):
@@ -286,19 +286,20 @@ class PositionalEmbedding1D(nn.Module):
     kind = "grid": append normalized coordinate channel in [-1,1]
     kind = None: identity
     """
-    def __init__(self, kind: Optional[str] = "grid"):
+    def __init__(self, kind: Optional[str] = "grid", grid_range: float = 1.0):
         super().__init__()
         self.kind = None if kind is None else str(kind).lower()
         assert self.kind in {None, "grid"}
+        self.grid_range = grid_range
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: (B, C, T)
+        # x: (B, C, G)
         if self.kind is None:
             return x
-        B, C, T = x.shape
+        B, C, G = x.shape
         device, dtype = x.device, x.dtype
-        coords = torch.linspace(0, 1.0, T, device=device, dtype=dtype) # cordsnstart at 0
-        coords = coords.expand(B, 1, T)
+        coords = torch.linspace(0, self.grid_range, G, device=device, dtype=dtype) # cordsnstart at 0
+        coords = coords.expand(B, 1, G)
         return torch.cat([x, coords], dim=1)
 
 
@@ -311,13 +312,12 @@ class StackedSTU1D_SpatialOnly(nn.Module):
     Spatial-only STU stack.
 
     I/O:
-      forward(a): a (B, C_in, T) -> (B, C_out, T)
-      or
-      forward(a): a (B, grid_size, in_dim) after adapter
+      forward(a): a (B, C_in, G) -> (B, C_out, G)
     """
     def __init__(
         self,
-        T: int,
+        G: int,
+        grid_range: float,
         in_ch: int,
         out_ch: int,
         *,
@@ -329,7 +329,8 @@ class StackedSTU1D_SpatialOnly(nn.Module):
         lift_cfg: Optional[dict] = None,
     ):
         super().__init__()
-        self.T = int(T)
+        self.G = int(G)
+        self.grid_range = float(grid_range)
         self.in_ch = int(in_ch)
         self.out_ch = int(out_ch)
         self.C = int(C)
@@ -338,7 +339,7 @@ class StackedSTU1D_SpatialOnly(nn.Module):
 
         # Positional embedding
         pe_kind = None if pos_embed_cfg is None else pos_embed_cfg.get("kind", "grid")
-        self.pos_embed = PositionalEmbedding1D(kind=pe_kind)
+        self.pos_embed = PositionalEmbedding1D(kind=pe_kind, grid_range=self.grid_range)
         pe_extra = 0 if pe_kind in (None, "none") else 1
 
         # Lifting
@@ -357,13 +358,13 @@ class StackedSTU1D_SpatialOnly(nn.Module):
 
         # STU layers over spatial dimension
         Phi_x = build_stu_basis_rfft(
-            filter_len=self.T,
+            filter_len=self.G,
             k=self.k_space,
             basis="hilbert",
             cache_dir=basis_cache,
         )
         self.layers = nn.ModuleList([
-            STULayerC(C=self.C, T=self.T, Phi_f=Phi_x) for _ in range(self.depth_space)
+            STULayerC(C=self.C, G=self.G, Phi_f=Phi_x) for _ in range(self.depth_space)
         ])
 
         # Projection to output channels
@@ -372,23 +373,18 @@ class StackedSTU1D_SpatialOnly(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
         Accept either:
-          - x: (B, C_in, T)
-          - x: (B, n_hist, C_in, T)    (will use last frame)
+          - x: (B, C_in, G)
         """
-        if x.dim() == 4:
-            # (B, n_hist, C_in, T) -> last frame
-            x = x[:, -1]  # (B, C_in, T)
-
         assert x.dim() == 3, f"Expected 3D input, got {x.shape}"
-        B, C, T = x.shape
-        assert C == self.in_ch and T == self.T, f"Expected (B,{self.in_ch},{self.T}), got {x.shape}"
+        B, C, G = x.shape
+        assert C == self.in_ch and G == self.G, f"Expected (B,{self.in_ch},{self.G}), got {x.shape}"
 
-        h = self.pos_embed(x)
-        h = self.lift(h)
-        for layer in self.layers:
-            h = layer(h)
-        y = self.head(h)
-        return y  # (B, C_out, T)
+        h = self.pos_embed(x) # (B, C_in + pe_extra, G)
+        h = self.lift(h) # (B, C, G)
+        for layer in self.layers:   
+            h = layer(h) # (B, C, G)
+        y = self.head(h) # (B, C_out, G)
+        return y  # (B, C_out, G)
 
 
 # =========================================================
@@ -433,15 +429,10 @@ class STU1d(nn.Module):
         self.out_dim = int(out_dim) if out_dim > 0 else 1
         self.grid_size = int(grid_size)
         self.num_eigenfunc = int(num_eigenfunc)
-        self.H = int(H)
-        self.N_H = int(N_H)
         self.lifting_dim = int(lifting_dim)
         self.grid_range = float(grid_range)
-        self.device_str = device
 
         # Reasonable defaults tying SVD hyper-params to STU:
-        C = lifting_dim              # latent width
-        depth_space = kernel_layers  # number of STU layers
         k_space = num_eigenfunc      # number of spatial modes
 
         basis_cache = os.path.join(
@@ -450,18 +441,19 @@ class STU1d(nn.Module):
         )
 
         self.core = StackedSTU1D_SpatialOnly(
-            T=self.grid_size,
+            G=self.grid_size,
+            grid_range=self.grid_range,
             in_ch=self.in_channel,
             out_ch=self.out_dim,
-            C=C,
-            depth_space=depth_space,
+            C=lifting_dim,
+            depth_space=kernel_layers,
             k_space=k_space,
             basis_cache=basis_cache,
             pos_embed_cfg={"kind": "grid"},
             lift_cfg={
                 "kind": "mlp",
                 "kernel_size": 5,
-                "hidden": [C, C],
+                "hidden": [lifting_dim, lifting_dim],
                 "norm": "group",
             },
         )
@@ -479,7 +471,7 @@ class STU1d(nn.Module):
         assert G == self.grid_size, f"grid_size mismatch: {G} vs {self.grid_size}"
         assert Cin == self.in_channel, f"in_channel mismatch: {Cin} vs {self.in_channel}"
 
-        x_perm = x.permute(0, 2, 1).contiguous()  # (B, C_in, T)
-        y = self.core(x_perm)                     # (B, C_out, T)
-        y = y.permute(0, 2, 1).contiguous()       # (B, T, C_out) == (B, grid_size, out_dim)
+        x_perm = x.permute(0, 2, 1).contiguous()  # (B, C_in, G)
+        y = self.core(x_perm)                     # (B, C_out, G)
+        y = y.permute(0, 2, 1).contiguous()       # (B, G, C_out) == (B, grid_size, out_dim)
         return y

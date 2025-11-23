@@ -56,7 +56,8 @@ lifting_dim = args.lifting_dim
 kernel_layers = args.kernel_layers
 
 
-x_train, x_test, y_test, train_loader, test_loader = read_darcy2d_data(data_path=data_path, batch_size=batch_size,
+x_train, x_test, y_test, train_loader, test_loader = read_darcy2d_data(
+    data_path=data_path, batch_size=batch_size,
                       initial_step=1, reduced_resolution=1, reduced_resolution_t=1,
                       reduced_batch=1, test_ratio=0.1)
 ntrain=x_train.shape[0]

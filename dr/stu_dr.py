@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-STU1d on DS data
+STU1d on DR data
 
 This is a drop-in sibling of svd1d_ds.py:
 
-- Uses the SAME data loader: `read_mult_data` (deepONet-style DS data)
+- Uses the SAME data loader: `read_mult_data` (deepONet-style DR data)
 - Uses the SAME training helper: `build_and_train_model`
 - Swaps the model from `SVD1d` to `STU1d` (spatial STU operator)
 
 Invoke similarly to svd1d_ds.py, e.g.:
 
     python stu_ds.py \
-        --data_path /u/noamkoren/SVDNO/data/ds/ds.hdf5 \
+        --data_path /u/noamkoren/SVDNO/data/dr/ReacDiff_Nu0.5_Rho1.0.hdf5 \
         --num_eigenfunc 32 --H 18 --N_H 64 --lifting_dim 64
 """
 
@@ -36,14 +36,14 @@ from stu1d import STU1d
 # =========================================================
 
 def get_args():
-    parser = argparse.ArgumentParser(description="STU1d on DS data (DeepONet-style).")
+    parser = argparse.ArgumentParser(description="STU1d on DR data (DeepONet-style).")
 
     # Data / paths
     parser.add_argument(
         "--data_path",
         type=str,
         default="/u/noamkoren/SVDNO/data/dr/ReacDiff_Nu0.5_Rho1.0.hdf5",
-        help="Path to the DS DeepONet HDF5 file.",
+        help="Path to the DR DeepONet HDF5 file.",
     )
     parser.add_argument(
         "--data_name",
@@ -181,9 +181,9 @@ def main():
     np.random.seed(args.random_seed)
 
     # -----------------------------------------------------
-    # 1) Load DS DeepONet-style data
+    # 1) Load DR DeepONet-style data
     # -----------------------------------------------------
-    print(f"[INFO] Loading DS data from: {args.data_path}")
+    print(f"[INFO] Loading DR data from: {args.data_path}")
 
     
     x_train, x_test, y_test, train_loader, test_loader = read_single_data(
@@ -230,7 +230,7 @@ def main():
 
     # If you want to log memory as in the SVD script
     proc = psutil.Process(os.getpid())
-    log_mem("[STU1d-DS] before training", proc)
+    log_mem("[STU1d-DR] before training", proc)
 
     # -----------------------------------------------------
     # 3) Train via the generic SVD training pipeline
@@ -271,7 +271,7 @@ def main():
         model_name='stu1d_dr',
     )
 
-    log_mem("[STU1d-DS] after training", proc)
+    log_mem("[STU1d-DR] after training", proc)
     print("[INFO] Training finished.")
 
 
