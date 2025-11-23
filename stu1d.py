@@ -202,7 +202,7 @@ def local_patchify_1d(x: torch.Tensor, kernel_size: int = 1, dilation: int = 1) 
 
 class LocalLift1D(nn.Module):
     """
-    Local lifting from (B, C_in, T) → (B, C_out, T).
+    Local lifting from (B, C_in, G) → (B, C_out, G).
 
     kind = "linear": Conv1d with circular padding and kernel_size k
     kind = "mlp":    patchify (neighbors) + 1×1 conv MLP over channels
@@ -404,7 +404,7 @@ class STU1d(nn.Module):
       N_H           : ignored (number of basis functions in SVD setting)
       lifting_dim   : latent width C
       grid_range    : (not used inside STU; kept for logging)
-      grid_size     : spatial grid length T
+      grid_size     : spatial grid length G
       kernel_layers : number of stacked STU layers
       out_dim       : output channel dimension
       mlp_type      : ignored (SVD-specific)
@@ -463,7 +463,7 @@ class STU1d(nn.Module):
         x comes from the DS pipeline as:
             (batch, grid_size, in_dim == in_channel)
 
-        We convert to (B, C_in, T), apply STU, and convert back:
+        We convert to (B, C_in, G), apply STU, and convert back:
             out: (batch, grid_size, out_dim)
         """
         assert x.ndim == 3, f"Expected (B, grid_size, in_dim), got {x.shape}"

@@ -82,7 +82,7 @@ def get_args():
     parser.add_argument(
         "--num_eigenfunc",
         type=int,
-        default=8,
+        default=24,
         help="Number of eigenfunctions / STU modes (k_space).",
     )
     parser.add_argument(
@@ -236,7 +236,7 @@ def main():
     # 3) Train via the generic SVD training pipeline
     # -----------------------------------------------------
     print("[INFO] Starting training (STU2d)...")
-    model, train_hist, test_hist = build_and_train_model(
+    build_and_train_model(
         data_name=args.data_name,
         model_class=model_class,
         x_test=x_test,
@@ -280,6 +280,6 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 300G -n 32  -o /u/noamkoren/SVDNO/sw_stu.txt python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 300G -n 32  -o /u/noamkoren/SVDNO/sw_24_stu.txt python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py
 
 """

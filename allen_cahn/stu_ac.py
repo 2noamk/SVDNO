@@ -48,7 +48,7 @@ def get_args():
     parser.add_argument(
         "--data_name",
         type=str,
-        default="ReacDiff",
+        default="ac",
         help="Short name for logging / saving (same as in svd1d_ds).",
     )
 
@@ -82,7 +82,7 @@ def get_args():
     parser.add_argument(
         "--num_eigenfunc",
         type=int,
-        default=32,
+        default=16,
         help="Number of eigenfunctions / STU modes (k_space).",
     )
     parser.add_argument(
@@ -236,7 +236,7 @@ def main():
     # 3) Train via the generic SVD training pipeline
     # -----------------------------------------------------
     print("[INFO] Starting training (STU1d)...")
-    model, train_hist, test_hist = build_and_train_model(
+    build_and_train_model(
         data_name=args.data_name,
         model_class=model_class,
         x_test=x_test,
@@ -280,6 +280,6 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/ac_stu.txt python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/ac_16_stu.txt python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac.py
 
 """

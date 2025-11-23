@@ -83,7 +83,7 @@ def get_args():
     parser.add_argument(
         "--num_eigenfunc",
         type=int,
-        default=8,
+        default=24,
         help="Number of eigenfunctions / STU modes (k_space).",
     )
     parser.add_argument(
@@ -188,7 +188,7 @@ def main():
 
     
     x_train, x_test, y_test, train_loader, test_loader = read_darcy2d_data(
-        file_path= args.data_path, 
+        data_path= args.data_path, 
         batch_size=args.batch_size,
         initial_step=args.initial_step,
         reduced_resolution=args.reduced_resolution,
@@ -204,6 +204,10 @@ def main():
     print(f"[INFO] y_test.shape:  {y_test.shape}")
 
     # 2D case: (a(x, y)=N, x, y, t=out_dim) for this case
+    if y_test.ndim == 3:
+        # (N, X, Y) -> (N, X, Y, 1)
+        y_test = y_test.unsqueeze(-1)
+
     if x_train.ndim != 4 or y_test.ndim != 4:
         raise RuntimeError(
             f"Expected 4D spatial DeepONet data: x,y ∈ ℝ^{'{N×X×Y×C}'}, "
@@ -237,7 +241,7 @@ def main():
     # 3) Train via the generic SVD training pipeline
     # -----------------------------------------------------
     print("[INFO] Starting training (STU2d)...")
-    model, train_hist, test_hist = build_and_train_model(
+    build_and_train_model(
         data_name=args.data_name,
         model_class=model_class,
         x_test=x_test,
@@ -281,5 +285,5 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 300G -n 32  -o /u/noamkoren/SVDNO/darcy_stu.txt python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 300G -n 32  -o /u/noamkoren/SVDNO/darcy_24_stu.txt python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py
 """
