@@ -16,20 +16,20 @@ from scipy.linalg import hilbert
 
 @torch.no_grad()
 def build_stu_basis_rfft(
-    filter_len: int,
+    grid_size: int,
     k: int,
     basis: str = "hilbert",
     cache_dir: str | Path = "./basis_cache",
 ) -> torch.Tensor:
     """
-    Build top-K eigenvectors of the Hilbert matrix in the frequency domain.
+    Build top-l eigenvectors of the Hilbert matrix in the frequency domain.
 
     Returns
     -------
-    Phi_f : (K, G_r) complex64
-        RFFT of the selected eigenvectors, where G_r = filter_len//2 + 1.
+    Phi_f : (l=num_hilbert_functions, n_r) complex64
+        RFFT of the selected eigenvectors, where n_r = grid_size//2 + 1.
     """
-    L = int(filter_len)
+    L = int(grid_size)
     assert 1 <= k <= L
     basis = basis.lower()
     assert basis == "hilbert"
@@ -42,14 +42,14 @@ def build_stu_basis_rfft(
         payload = torch.load(cache_path, map_location="cpu")
         w = payload["eigvals"]
         V_f = payload["eigvecs_rfft"]
-        G_r = L // 2 + 1
+        grid_size_r = L // 2 + 1
         assert isinstance(w, torch.Tensor) and w.ndim == 1 and w.numel() == L
-        assert isinstance(V_f, torch.Tensor) and V_f.shape == (L, G_r)
+        assert isinstance(V_f, torch.Tensor) and V_f.shape == (L, grid_size_r)
     else:
         Z = torch.tensor(hilbert(L), dtype=torch.float64)
         w, V = torch.linalg.eigh(Z)           # ascending λ
         V_t = V.T                             # (L, L)
-        V_f = torch.fft.rfft(V_t, n=L, dim=-1)  # (L, G_r)
+        V_f = torch.fft.rfft(V_t, n=L, dim=-1)  # (L, grid_size_r)
         payload = {
             "eigvals": w.cpu(),
             "eigvecs_rfft": V_f.to(torch.complex64).cpu()
@@ -57,7 +57,7 @@ def build_stu_basis_rfft(
         torch.save(payload, cache_path)
 
     idx = torch.argsort(w, descending=True)[:k]
-    Phi_f = V_f[idx]  # (K, G_r)
+    Phi_f = V_f[idx]  # (l = num of hilbert functions, grid_size_r)
     return Phi_f.to(torch.complex64)
 
 
@@ -65,89 +65,65 @@ def build_stu_basis_rfft(
 # 2) Core STU spatial operator
 # =========================================================
 
-class ChannelMatrixBank(nn.Module):
-    """
-    Per-mode channel mixing:
-      for each mode k, W_k ∈ R^{C×C}.
-
-    Forward:
-      U: (B, C, K, T) -> Y: (B, C, K, T)
-    """
-    def __init__(self, C: int, K: int):
-        super().__init__()
-        self.C = int(C)
-        self.K = int(K)
-        self.weight = nn.Parameter(torch.empty(self.K, self.C, self.C))
-        nn.init.kaiming_uniform_(self.weight, a=math.sqrt(5))
-
-    def forward(self, U: torch.Tensor) -> torch.Tensor:
-        B, Cin, K, G = U.shape
-        assert Cin == self.C and K == self.K
-        W = self.weight
-        if U.dtype != W.dtype:
-            U = U.to(W.dtype)
-        # b c k t , k o c -> b o k t
-        return torch.einsum("bckt,koc->bokt", U, W)
-
-
-class STULayerC(nn.Module):
+class STULayer(nn.Module):
     """
     Single STU layer on a 1D ring (circular conv via FFT).
 
     Input / Output:
-      x: (B, C, T)
+      x: (batch_size, lifting_dim, T)
     """
-    def __init__(self, C: int, G: int, Phi_f: torch.Tensor):
+    def __init__(self, lifting_dim: int, grid_size: int, Phi_f: torch.Tensor):
         super().__init__()
         assert Phi_f.ndim == 2
-        K, G_r = Phi_f.shape
+        num_hilbert_functions, grid_size_r = Phi_f.shape
 
-        self.C = int(C)
-        self.G = int(G)
-        self.K = int(K)
-        self.G_r = int(G_r)
+        self.lifting_dim = int(lifting_dim)
+        self.grid_size = int(grid_size)
+        self.num_hilbert_functions = int(num_hilbert_functions)
+        self.grid_size_r = int(grid_size_r)
 
         # complex basis in frequency domain
         self.register_buffer("Phi_f", Phi_f.clone())
 
-        # learnable mixing per mode
-        self.W = ChannelMatrixBank(C=self.C, K=self.K)
+        # Theta
+        self.Theta = nn.Parameter(torch.empty(self.num_hilbert_functions, self.lifting_dim, self.lifting_dim))
+        nn.init.kaiming_uniform_(self.Theta, a=math.sqrt(5))
 
         # gated linear unit on the aggregated signal
-        self.glu_val = nn.Conv1d(self.C, self.C, kernel_size=1)
-        self.glu_gate = nn.Conv1d(self.C, self.C, kernel_size=1)
+        self.glu_val = nn.Conv1d(self.lifting_dim, self.lifting_dim, kernel_size=1)
+        self.glu_gate = nn.Conv1d(self.lifting_dim, self.lifting_dim, kernel_size=1)
 
         # simple per-position normalization
-        self.norm = nn.LayerNorm(self.C)
+        self.norm = nn.LayerNorm(self.lifting_dim)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        x: (B, C, G)
+        x: (batch_size, lifting_dim, grid_size)
         """
-        B, C, G = x.shape
-        assert C == self.C and G == self.G
+        batch_size, lifting_dim, grid_size = x.shape
+        assert lifting_dim == self.lifting_dim and grid_size == self.grid_size
 
         if x.dtype != torch.float32:
             x = x.to(torch.float32)
 
-        # LayerNorm over channels, keep shape (B, C, G)
+        # LayerNorm over channels, keep shape (batch_size, lifting_dim, grid_size)
         z = self.norm(x.transpose(1, 2)).transpose(1, 2)
 
         # RFFT over time dimension
-        Xf = torch.fft.rfft(z, dim=-1)  # (B, C, G_r)
+        Xf = torch.fft.rfft(z, dim=-1)  # (batch_size, lifting_dim, grid_size_r)
 
-        # Project onto K modes with Phi_f:
-        #   Xf (B, C, 1, G_r) * Phi_f^* (1, 1, K, G_r)
-        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (B, C, K, G_r)
+        # Project onto l = num_hilbert_functions modes with Phi_f:
+        #   Xf (batch_size, lifting_dim = d, 1, grid_size_r) * Phi_f^* (1, 1, num_hilbert_functions = l, grid_size_r)
+        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_r)
 
         # Back to time domain (circular)
-        U = torch.fft.irfft(Uf, n=self.G, dim=-1)  # (B, C, K, G)
+        U = torch.fft.irfft(Uf, n=self.grid_size, dim=-1)  # (batch_size, lifting_dim, num_hilbert_functions, grid_size)
 
-        # Per-mode channel mixing
-        U_mix = self.W(U)  # (B, C, K, G)
+        # b d l n , l h d -> b h l n
+        U_mix = torch.einsum("bdln,lhd->bhln", U, self.Theta)
 
         # Aggregate over modes
-        S = U_mix.sum(dim=2)  # (B, C, G)
+        S = U_mix.sum(dim=2)  # (batch_size, lifting_dim, grid_size)
 
         # GLU
         V = self.glu_val(S)
@@ -155,236 +131,159 @@ class STULayerC(nn.Module):
         out = V * G
 
         # Residual
-        return x + out  # (B, C, G)
+        return x + out  # (batch_size, lifting_dim, grid_size)
 
 
 # =========================================================
-# 3) Local lifting + positional embedding
+# 3) Local lifting + grid addition
 # =========================================================
-
-def _make_activation(name: Optional[str]) -> nn.Module:
-    if name is None or name.lower() == "gelu":
-        return nn.GELU()
-    name = name.lower()
-    if name == "relu":
-        return nn.ReLU(inplace=True)
-    if name == "silu":
-        return nn.SiLU(inplace=True)
-    if name == "tanh":
-        return nn.Tanh()
-    if name == "identity":
-        return nn.Identity()
-    raise ValueError(f"Unknown activation: {name}")
-
-
-def local_patchify_1d(x: torch.Tensor, kernel_size: int = 1, dilation: int = 1) -> torch.Tensor:
-    """
-    Build local 1D patches by circularly shifting the signal.
-
-    x: (B, C_in, T)
-    Returns: (B, C_in * kernel_size, T)
-    """
-    assert x.dim() == 3
-    assert kernel_size >= 1 and kernel_size % 2 == 1
-    assert dilation >= 1
-
-    if kernel_size == 1:
-        return x
-
-    B, Cin, G = x.shape
-    half = kernel_size // 2
-    patches = []
-    for i in range(-half, half + 1):
-        shift = i * dilation
-        patches.append(torch.roll(x, shifts=shift, dims=-1))
-    return torch.cat(patches, dim=1)
-
 
 class LocalLift1D(nn.Module):
     """
-    Local lifting from (B, C_in, G) → (B, C_out, G).
-
-    kind = "linear": Conv1d with circular padding and kernel_size k
-    kind = "mlp":    patchify (neighbors) + 1×1 conv MLP over channels
+    Local lifting from (batch_size, in_channel, grid_size) → (batch_size, lifting_dim, grid_size).
     """
     def __init__(
         self,
-        c_in: int,
-        c_out: int,
-        kind: str = "linear",
+        in_channel: int,
+        lifting_dim: int,
         kernel_size: int = 1,
         dilation: int = 1,
-        hidden: Optional[List[int]] = None,
-        act: str = "gelu",
-        dropout: float = 0.0,
         norm: Optional[str] = None,  # "layer" | "group" | None
     ):
         super().__init__()
-        assert c_in > 0 and c_out > 0
+        assert in_channel > 0 and lifting_dim > 0
         assert kernel_size >= 1 and kernel_size % 2 == 1
         assert dilation >= 1
 
-        kind = kind.lower()
-        assert kind in {"linear", "mlp"}
-        self.kind = kind
-        self.c_in = c_in
-        self.c_out = c_out
+        self.in_channel = in_channel
+        self.lifting_dim = lifting_dim
         self.kernel_size = kernel_size
         self.dilation = dilation
 
-        if kind == "linear":
-            padding = dilation * (kernel_size - 1) // 2
-            self.net = nn.Conv1d(
-                in_channels=c_in,
-                out_channels=c_out,
-                kernel_size=kernel_size,
-                dilation=dilation,
-                padding=padding,
-                padding_mode="circular",
-                bias=True,
-            )
-        else:
-            mlp_in = c_in * kernel_size
-            if hidden is None or len(hidden) == 0:
-                hidden = [max(c_out, mlp_in)]
-            dims = [mlp_in] + list(hidden) + [c_out]
-            layers: List[nn.Module] = []
-            for i in range(len(dims) - 1):
-                layers.append(nn.Conv1d(dims[i], dims[i+1], kernel_size=1, bias=True))
-                if i < len(dims) - 2:
-                    layers.append(_make_activation(act))
-                    if dropout and dropout > 0.0:
-                        layers.append(nn.Dropout(p=dropout))
-            self.net = nn.Sequential(*layers)
-
+        padding = dilation * (kernel_size - 1) // 2
+        self.net = nn.Conv1d(
+            in_channels=in_channel,
+            out_channels=lifting_dim,
+            kernel_size=kernel_size,
+            dilation=dilation,
+            padding=padding,
+            padding_mode="circular",
+            bias=True,
+        )
+        
         if norm is None:
             self.norm = nn.Identity()
         elif norm.lower() == "layer":
-            self.norm = nn.GroupNorm(num_groups=1, num_channels=c_out, affine=True)
+            self.norm = nn.GroupNorm(num_groups=1, num_channels=lifting_dim, affine=True)
         elif norm.lower() == "group":
             # choose a divisor of c_out
             num_groups = 8
-            while c_out % num_groups != 0 and num_groups > 1:
+            while lifting_dim % num_groups != 0 and num_groups > 1:
                 num_groups //= 2
-            self.norm = nn.GroupNorm(num_groups=num_groups, num_channels=c_out, affine=True)
+            self.norm = nn.GroupNorm(num_groups=num_groups, num_channels=lifting_dim, affine=True)
         else:
             raise ValueError(f"Unknown norm: {norm}")
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        if self.kind == "linear":
-            y = self.net(x)
-        else:
-            patches = local_patchify_1d(x, self.kernel_size, self.dilation)
-            y = self.net(patches)
+        y = self.net(x)
         return self.norm(y)
 
 
-class PositionalEmbedding1D(nn.Module):
+class add_grid(nn.Module):
     """
-    Optional positional embedding in 1D.
-
-    kind = "grid": append normalized coordinate channel in [-1,1]
-    kind = None: identity
+    Add 1D grid
     """
-    def __init__(self, kind: Optional[str] = "grid", grid_range: float = 1.0):
+    def __init__(self, grid_range: float = 1.0):
         super().__init__()
-        self.kind = None if kind is None else str(kind).lower()
-        assert self.kind in {None, "grid"}
         self.grid_range = grid_range
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: (B, C, G)
-        if self.kind is None:
-            return x
-        B, C, G = x.shape
+        # x: (batch_size, in_channel, grid_size)
+        batch_size, in_channel, grid_size = x.shape
         device, dtype = x.device, x.dtype
-        coords = torch.linspace(0, self.grid_range, G, device=device, dtype=dtype) # cordsnstart at 0
-        coords = coords.expand(B, 1, G)
+        coords = torch.linspace(0, self.grid_range, grid_size, device=device, dtype=dtype) # cordsnstart at 0
+        coords = coords.expand(batch_size, 1, grid_size)
         return torch.cat([x, coords], dim=1)
-
 
 # =========================================================
 # 4) Stacked spatial-only STU for 1D
 # =========================================================
 
-class StackedSTU1D_SpatialOnly(nn.Module):
+
+class StackedSTU1D(nn.Module):
     """
     Spatial-only STU stack.
 
     I/O:
-      forward(a): a (B, C_in, G) -> (B, C_out, G)
+      forward(a): a (batch_size, in_channel, grid_size) -> (batch_size, out_dim, grid_size)
     """
     def __init__(
         self,
-        G: int,
+        grid_size: int,
         grid_range: float,
-        in_ch: int,
-        out_ch: int,
+        in_channel: int,
+        out_dim: int,
         *,
-        C: int = 64,
+        lifting_dim: int = 64,
         depth_space: int = 4,
         k_space: int = 8,
         basis_cache: str | Path = "./basis_cache",
-        pos_embed_cfg: Optional[dict] = None,
         lift_cfg: Optional[dict] = None,
     ):
         super().__init__()
-        self.G = int(G)
+        self.grid_size = int(grid_size)
         self.grid_range = float(grid_range)
-        self.in_ch = int(in_ch)
-        self.out_ch = int(out_ch)
-        self.C = int(C)
+        self.in_channel = int(in_channel)
+        self.out_dim = int(out_dim)
+        self.lifting_dim = int(lifting_dim)
         self.depth_space = int(depth_space)
         self.k_space = int(k_space)
 
-        # Positional embedding
-        pe_kind = None if pos_embed_cfg is None else pos_embed_cfg.get("kind", "grid")
-        self.pos_embed = PositionalEmbedding1D(kind=pe_kind, grid_range=self.grid_range)
-        pe_extra = 0 if pe_kind in (None, "none") else 1
+        # Add grid
+        self.concat_grid = add_grid(grid_range=self.grid_range)
 
         # Lifting
         lift_cfg = lift_cfg or {}
         self.lift = LocalLift1D(
-            c_in=self.in_ch + pe_extra,
-            c_out=self.C,
-            kind=lift_cfg.get("kind", "linear"),
+            in_channel=self.in_channel + 1,  # +1 for grid
+            lifting_dim=self.lifting_dim,
             kernel_size=lift_cfg.get("kernel_size", 1),
             dilation=lift_cfg.get("dilation", 1),
-            hidden=lift_cfg.get("hidden"),
-            act=lift_cfg.get("act", "gelu"),
-            dropout=lift_cfg.get("dropout", 0.0),
             norm=lift_cfg.get("norm", None),
         )
 
         # STU layers over spatial dimension
-        Phi_x = build_stu_basis_rfft(
-            filter_len=self.G,
+        Phi = build_stu_basis_rfft(
+            grid_size=self.grid_size,
             k=self.k_space,
             basis="hilbert",
             cache_dir=basis_cache,
         )
         self.layers = nn.ModuleList([
-            STULayerC(C=self.C, G=self.G, Phi_f=Phi_x) for _ in range(self.depth_space)
+            STULayer(
+                lifting_dim=self.lifting_dim, 
+                grid_size=self.grid_size, 
+                Phi_f=Phi) for _ in range(self.depth_space)
         ])
 
         # Projection to output channels
-        self.head = nn.Conv1d(self.C, self.out_ch, kernel_size=1)
+        self.head = nn.Conv1d(self.lifting_dim, self.out_dim, kernel_size=1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
         Accept either:
-          - x: (B, C_in, G)
+          - x: (batch_size, in_channel, grid_size)
         """
         assert x.dim() == 3, f"Expected 3D input, got {x.shape}"
-        B, C, G = x.shape
-        assert C == self.in_ch and G == self.G, f"Expected (B,{self.in_ch},{self.G}), got {x.shape}"
+        batch_size, in_channel, grid_size = x.shape
+        assert in_channel == self.in_channel and grid_size == self.grid_size, f"Expected (batch_size,{self.in_channel},{self.grid_size}), got {x.shape}"
 
-        h = self.pos_embed(x) # (B, C_in + pe_extra, G)
-        h = self.lift(h) # (B, C, G)
+        h = self.concat_grid(x) # (batch_size, in_channel + 1, grid_size)
+        h = self.lift(h) # (batch_size, lifting_dim, grid_size)
         for layer in self.layers:   
-            h = layer(h) # (B, C, G)
-        y = self.head(h) # (B, C_out, G)
-        return y  # (B, C_out, G)
+            h = layer(h) # (batch_size, lifting_dim, grid_size)
+        y = self.head(h) # (batch_size, out_dim, grid_size)
+        return y  # (batch_size, out_dim, grid_size)
 
 
 # =========================================================
@@ -400,28 +299,28 @@ class STU1d(nn.Module):
 
       in_channel    : input channel dimension (matches in_dim in DS code)
       num_eigenfunc : mapped to k_space (number of STU modes)
-      H             : ignored here (kept for interface compatibility)
+      H             : ignored (for use in SVD setting)
       N_H           : ignored (number of basis functions in SVD setting)
-      lifting_dim   : latent width C
+      lifting_dim   : latent width d
       grid_range    : (not used inside STU; kept for logging)
-      grid_size     : spatial grid length G
+      grid_size     : spatial grid length n
       kernel_layers : number of stacked STU layers
       out_dim       : output channel dimension
-      mlp_type      : ignored (SVD-specific)
+      mlp_type      : for lifting kind ("linear" or "mlp")
       device        : device string, just stored; actual .to(device) is done outside
     """
     def __init__(
         self,
         in_channel: int,
         num_eigenfunc: int,
-        H: int,
-        N_H: int,
-        lifting_dim: int,
-        grid_range: float,
-        grid_size: int,
+        H: int = 8,
+        N_H: int = 1,
+        lifting_dim: int = 64,
+        grid_range: float = 1.0,
+        grid_size: int = 1024,
         kernel_layers: int = 4,
         out_dim: int = 0,
-        mlp_type=None,
+        mlp_type="linear",
         device: str = "cuda",
     ):
         super().__init__()
@@ -440,19 +339,18 @@ class STU1d(nn.Module):
             "basis_cache"
         )
 
-        self.core = StackedSTU1D_SpatialOnly(
-            G=self.grid_size,
+        self.core = StackedSTU1D(
+            grid_size=self.grid_size,
             grid_range=self.grid_range,
-            in_ch=self.in_channel,
-            out_ch=self.out_dim,
-            C=lifting_dim,
+            in_channel=self.in_channel,
+            out_dim=self.out_dim,
+            lifting_dim=lifting_dim,
             depth_space=kernel_layers,
             k_space=k_space,
             basis_cache=basis_cache,
-            pos_embed_cfg={"kind": "grid"},
             lift_cfg={
-                "kind": "mlp",
-                "kernel_size": 5,
+                "kind": mlp_type,
+                "kernel_size": 1,
                 "hidden": [lifting_dim, lifting_dim],
                 "norm": "group",
             },
@@ -460,18 +358,18 @@ class STU1d(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        x comes from the DS pipeline as:
+        x comes from the pipeline as:
             (batch, grid_size, in_dim == in_channel)
 
-        We convert to (B, C_in, G), apply STU, and convert back:
-            out: (batch, grid_size, out_dim)
+        We convert to (batch_size, in_channel=1, grid_size=n), apply STU, and convert back:
+            out: (batch_size, grid_size, out_dim)
         """
-        assert x.ndim == 3, f"Expected (B, grid_size, in_dim), got {x.shape}"
-        B, G, Cin = x.shape
-        assert G == self.grid_size, f"grid_size mismatch: {G} vs {self.grid_size}"
-        assert Cin == self.in_channel, f"in_channel mismatch: {Cin} vs {self.in_channel}"
+        assert x.ndim == 3, f"Expected (batch_size, grid_size, in_dim), got {x.shape}"
+        batch_size, grid_size, in_channel = x.shape
+        assert grid_size == self.grid_size, f"grid_size mismatch: {grid_size} vs {self.grid_size}"
+        assert in_channel == self.in_channel, f"in_channel mismatch: {in_channel} vs {self.in_channel}"
 
-        x_perm = x.permute(0, 2, 1).contiguous()  # (B, C_in, G)
-        y = self.core(x_perm)                     # (B, C_out, G)
-        y = y.permute(0, 2, 1).contiguous()       # (B, G, C_out) == (B, grid_size, out_dim)
+        x_perm = x.permute(0, 2, 1).contiguous()  # (batch_size, in_channel = 1, n = grid_size)
+        y = self.core(x_perm)                     # (batch_size, out_dim, n)
+        y = y.permute(0, 2, 1).contiguous()       # (batch_size, grid_size, out_dim)
         return y

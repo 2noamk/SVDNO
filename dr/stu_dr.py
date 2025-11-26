@@ -2,17 +2,17 @@
 """
 STU1d on DR data
 
-This is a drop-in sibling of svd1d_ds.py:
+This is a drop-in sibling of svd1d_dr.py:
 
 - Uses the SAME data loader: `read_mult_data` (deepONet-style DR data)
 - Uses the SAME training helper: `build_and_train_model`
 - Swaps the model from `SVD1d` to `STU1d` (spatial STU operator)
 
-Invoke similarly to svd1d_ds.py, e.g.:
+Invoke similarly to svd1d_dr.py, e.g.:
 
-    python stu_ds.py \
+    python stu_dr.py \
         --data_path /u/noamkoren/SVDNO/data/dr/ReacDiff_Nu0.5_Rho1.0.hdf5 \
-        --num_eigenfunc 32 --H 18 --N_H 64 --lifting_dim 64
+        --num_eigenfunc 32 --lifting_dim 64
 """
 
 import argparse
@@ -49,7 +49,7 @@ def get_args():
         "--data_name",
         type=str,
         default="ReacDiff",
-        help="Short name for logging / saving (same as in svd1d_ds).",
+        help="Short name for logging / saving (same as in svd1d_dr).",
     )
 
     # Resolution & splitting
@@ -69,7 +69,7 @@ def get_args():
         "--initial_step",
         type=int,
         default=1,
-        help="Number of initial time steps used as input (as in svd1d_ds).",
+        help="Number of initial time steps used as input (as in svd1d_dr).",
     )
     parser.add_argument(
         "--test_ratio",
@@ -82,20 +82,8 @@ def get_args():
     parser.add_argument(
         "--num_eigenfunc",
         type=int,
-        default=16,
+        default=24,
         help="Number of eigenfunctions / STU modes (k_space).",
-    )
-    parser.add_argument(
-        "--H",
-        type=int,
-        default=18,
-        help="Rank parameter H (kept for interface compatibility; unused inside STU).",
-    )
-    parser.add_argument(
-        "--N_H",
-        type=int,
-        default=64,
-        help="Rank parameter N_H (kept for interface compatibility; unused inside STU).",
     )
     parser.add_argument(
         "--lifting_dim",
@@ -216,9 +204,11 @@ def main():
     out_dim = y_test.shape[-1]
 
     print(f"[INFO] N_train={N_train}, N_test={N_test}")
-    print(f"[INFO] grid_size={grid_size}, in_dim={in_dim}, out_dim={out_dim}")
+    print(f"[INFO] grid_size={grid_size}, in_dim={in_dim}, out_dim={out_dim}")    
+    print(f"[INFO] num_eigenfunc={args.num_eigenfunc}, lifting_dim={args.lifting_dim}")
 
-    # For consistency with svd1d_ds:
+
+    # For consistency with svd1d_dr:
     #   grid_range is usually 1.0 for x ∈ [0,1].
     grid_range = 1.0
     in_channel = in_dim
@@ -246,8 +236,8 @@ def main():
         ntrain=N_train,
         ntest=N_test,
         num_eigenfunc=args.num_eigenfunc,
-        H=args.H,
-        N_H=args.N_H,
+        H=1,
+        N_H=1,
         lifting_dim=args.lifting_dim,
         epochs=args.epochs,
         batch_size=args.batch_size,
@@ -257,7 +247,7 @@ def main():
         grid_size=grid_size,
         in_channel=in_channel,
         grid_range=grid_range,
-        mlp_type=None,                  # SVD-specific; STU1d ignores it
+        mlp_type="linear",
         kernel_layers=args.kernel_layers,
         in_dim=in_dim,
         out_dim=out_dim,
@@ -280,6 +270,168 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/dr_16_stu.txt python -u /u/noamkoren/SVDNO/dr/stu_dr.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/dr_24_stu.txt python -u /u/noamkoren/SVDNO/dr/stu_dr.py
 
+
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_64_full_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_64_mix_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64
+"""
+
+
+"""
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_8_32_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 8 \
+  --lifting_dim 32
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_8_64_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 8 \
+  --lifting_dim 64
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_8_128_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 8 \
+  --lifting_dim 128
+  
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_16_32_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_16_64_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 64
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_16_128_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 128
+  
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_24_32_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 24 \
+  --lifting_dim 32
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_24_64_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 24 \
+  --lifting_dim 64
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_24_128_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 24 \
+  --lifting_dim 128
+
+"""
+
+
+
+
+"""
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_4_32_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 4 \
+  --lifting_dim 32
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_4_64_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 4 \
+  --lifting_dim 64
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_4_128_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 4 \
+  --lifting_dim 128
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_12_32_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 32
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_12_64_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 64
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_12_128_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 128
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_12_512_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 512
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_16_512_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 512
+"""
+
+
+"""
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_32_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 32
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_64_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_128_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 128
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_12_256_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 256
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_16_256_linear_stu.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 256
 """

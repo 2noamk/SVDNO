@@ -83,7 +83,7 @@ def get_args():
     parser.add_argument(
         "--num_eigenfunc",
         type=int,
-        default=24,
+        default=16,
         help="Number of eigenfunctions / STU modes (k_space).",
     )
     parser.add_argument(
@@ -101,7 +101,7 @@ def get_args():
     parser.add_argument(
         "--lifting_dim",
         type=int,
-        default=64,
+        default=128,
         help="Latent width C in STU; matches SVD1d lifting_dim.",
     )
     parser.add_argument(
@@ -285,5 +285,5 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 300G -n 32  -o /u/noamkoren/SVDNO/darcy_24_stu.txt python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 300G -n 32  -o /u/noamkoren/SVDNO/darcy_16_128_stu.txt python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py
 """
