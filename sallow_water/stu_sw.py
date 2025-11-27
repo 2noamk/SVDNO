@@ -82,25 +82,14 @@ def get_args():
     parser.add_argument(
         "--num_eigenfunc",
         type=int,
-        default=24,
+        default=2,
         help="Number of eigenfunctions / STU modes (k_space).",
     )
-    parser.add_argument(
-        "--H",
-        type=int,
-        default=18,
-        help="Rank parameter H (kept for interface compatibility; unused inside STU).",
-    )
-    parser.add_argument(
-        "--N_H",
-        type=int,
-        default=64,
-        help="Rank parameter N_H (kept for interface compatibility; unused inside STU).",
-    )
+
     parser.add_argument(
         "--lifting_dim",
         type=int,
-        default=64,
+        default=10,
         help="Latent width C in STU; matches SVD1d lifting_dim.",
     )
     parser.add_argument(
@@ -196,6 +185,9 @@ def main():
         test_ratio=args.test_ratio,
         )
         
+    x_train=x_train[:5]
+    x_test=x_test[:5]
+    y_test=y_test[:5]
     
 
     print(f"[INFO] x_train.shape: {x_train.shape}")
@@ -246,8 +238,8 @@ def main():
         ntrain=N_train,
         ntest=N_test,
         num_eigenfunc=args.num_eigenfunc,
-        H=args.H,
-        N_H=args.N_H,
+        H=1,
+        N_H=1,
         lifting_dim=args.lifting_dim,
         epochs=args.epochs,
         batch_size=args.batch_size,

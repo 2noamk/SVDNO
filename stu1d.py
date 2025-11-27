@@ -129,6 +129,7 @@ class STULayer(nn.Module):
         V = self.glu_val(S)
         G = torch.sigmoid(self.glu_gate(S))
         out = V * G
+        
 
         # Residual
         return x + out  # (batch_size, lifting_dim, grid_size)
