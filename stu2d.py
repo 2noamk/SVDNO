@@ -52,31 +52,31 @@ def build_stu_basis_rfft_2d(
         payload = torch.load(cache_path, map_location="cpu")
         Phi_f = payload["eigfuncs_rfft2d"]
         return Phi_f.to(torch.complex64)
-
+         
     # Build 1D Hilbert eigenvectors in spatial domain for each axis
     Zx = torch.tensor(hilbert(grid_size_x), dtype=torch.float64)
     wx, Vx = torch.linalg.eigh(Zx)   # (grid_size_x,), (grid_size_x, grid_size_x)
-    idx_x = torch.argsort(wx, descending=True)[:sqrt_num_eigenfunc]
+    idx_x = torch.argsort(wx, descending=True)[:num_eigenfunc]
     Vx_top = Vx.T[idx_x]            # (num_eigenfunc, grid_size_x)
 
     Zy = torch.tensor(hilbert(grid_size_y), dtype=torch.float64)
     wy, Vy = torch.linalg.eigh(Zy)  # (grid_size_y,), (grid_size_y, grid_size_y)
-    idx_y = torch.argsort(wy, descending=True)[:sqrt_num_eigenfunc]
+    idx_y = torch.argsort(wy, descending=True)[:num_eigenfunc]
     Vy_top = Vy.T[idx_y]            # (num_eigenfunc, grid_size_y)
 
     # Build separable 2D basis functions and take rfft2
     grid_size_y_r = grid_size_y // 2 + 1
     Phi_f = torch.empty((num_eigenfunc, grid_size_x, grid_size_y_r), dtype=torch.complex64)
-
+   
     l_idx = 0
-    for i in range(sqrt_num_eigenfunc):
-        for j in range(sqrt_num_eigenfunc):
-            phi_x = Vx_top[i]  # (grid_size_x,)
-            phi_y = Vy_top[j]  # (grid_size_y,)
-            phi_2d = torch.outer(phi_x, phi_y)  # (grid_size_x, grid_size_y)
-            phi_f_2d = torch.fft.rfft2(phi_2d, s=(grid_size_x, grid_size_y))  # (grid_size_x, grid_size_y_r)
-            Phi_f[l_idx] = phi_f_2d.to(torch.complex64)
-            l_idx += 1
+    for i in range(num_eigenfunc):
+        phi_x = Vx_top[i]  # (grid_size_x,)
+        phi_y = Vy_top[i]  # (grid_size_y,)
+        phi_2d = torch.outer(phi_x, phi_y)  # (grid_size_x, grid_size_y)
+        phi_f_2d = torch.fft.rfft2(phi_2d, s=(grid_size_x, grid_size_y))  # (grid_size_x, grid_size_y_r)
+        Phi_f[l_idx] = phi_f_2d.to(torch.complex64)
+        l_idx += 1
+
 
     payload = {
         "eigfuncs_rfft2d": Phi_f.cpu(),
@@ -167,34 +167,6 @@ class STULayer2D(nn.Module):
 # 3) Local lifting + positional embedding (2D)
 # =========================================================
 
-
-def local_patchify_2d(x: torch.Tensor, kernel_size: int = 1, dilation: int = 1) -> torch.Tensor:
-    """
-    Build local 2D patches by circularly shifting the signal.
-
-    x: (batch_size, in_channels, grid_size_x, grid_size_y)
-    Returns: (batch_size, in_channels * kernel_size^2, grid_size_x, grid_size_y)
-    """
-    assert x.dim() == 4
-    assert kernel_size >= 1 and kernel_size % 2 == 1
-    assert dilation >= 1
-
-    if kernel_size == 1:
-        return x
-
-    batch_size, lifting_dim, grid_size_x, grid_size_y = x.shape
-    radius = kernel_size // 2
-    shifts: List[Tuple[int, int]] = []
-    for dy in range(-radius, radius + 1):
-        for dx in range(-radius, radius + 1):
-            shifts.append((dy * dilation, dx * dilation))
-
-    patches = []
-    for (dy, dx) in shifts:
-        patches.append(torch.roll(x, shifts=(dy, dx), dims=(-2, -1)))
-    return torch.cat(patches, dim=1)  # (batch_size, lifting_dim * kernel_size^2, grid_size_x, grid_size_y)
-
-
 def _make_activation(name: Optional[str]) -> nn.Module:
     if name is None or name.lower() == "gelu":
         return nn.GELU()
@@ -214,14 +186,11 @@ class LocalLift2D(nn.Module):
     """
     Local lifting from (batch_size, in_channels, grid_size_x, grid_size_y) → (batch_size, out_channels, grid_size_x, grid_size_y).
 
-    kind = "linear": Conv2d with circular padding and kernel_size k
-    kind = "mlp":    patchify (neighbors) + 1×1 conv MLP over channels
     """
     def __init__(
         self,
         in_channels: int,
         out_channels: int,
-        kind: str = "linear",
         kernel_size: int = 1,
         dilation: int = 1,
         hidden: Optional[List[int]] = None,
@@ -230,39 +199,22 @@ class LocalLift2D(nn.Module):
         norm: Optional[str] = None,  # "layer" | "group" | None
     ):
         super().__init__()
-        kind = kind.lower()
-        assert kind in {"linear", "mlp"}
-        self.kind = kind
         self.in_channels = int(in_channels)
         self.out_channels = int(out_channels)
         self.kernel_size = int(kernel_size)
         self.dilation = int(dilation)
 
-        if kind == "linear":
-            padding = dilation * (kernel_size - 1) // 2
-            self.net = nn.Conv2d(
-                in_channels=in_channels,
-                out_channels=out_channels,
-                kernel_size=kernel_size,
-                dilation=dilation,
-                padding=padding,
-                padding_mode="circular",
-                bias=True,
-            )
-        else:
-            mlp_in = in_channels * kernel_size * kernel_size
-            if hidden is None or len(hidden) == 0:
-                hidden = [max(out_channels, mlp_in)]
-            dims = [mlp_in] + list(hidden) + [out_channels]
-            layers: List[nn.Module] = []
-            for i in range(len(dims) - 1):
-                layers.append(nn.Conv2d(dims[i], dims[i+1], kernel_size=1, bias=True))
-                if i < len(dims) - 2:
-                    layers.append(_make_activation(act))
-                    if dropout and dropout > 0.0:
-                        layers.append(nn.Dropout(p=dropout))
-            self.net = nn.Sequential(*layers)
-
+        padding = dilation * (kernel_size - 1) // 2
+        self.net = nn.Conv2d(
+            in_channels=in_channels,
+            out_channels=out_channels,
+            kernel_size=kernel_size,
+            dilation=dilation,
+            padding=padding,
+            padding_mode="circular",
+            bias=True,
+        )
+            
         if norm is None:
             self.norm = nn.Identity()
         elif norm.lower() == "layer":
@@ -278,11 +230,7 @@ class LocalLift2D(nn.Module):
             raise ValueError(f"Unknown norm: {norm}")
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        if self.kind == "linear":
-            y = self.net(x)
-        else:
-            patches = local_patchify_2d(x, self.kernel_size, self.dilation)
-            y = self.net(patches)
+        y = self.net(x)
         return self.norm(y)
 
 
@@ -350,7 +298,6 @@ class StackedSTU2D(nn.Module):
         self.lift = LocalLift2D(
             in_channels=self.in_channels + 1 + 1,  # +2 for 2D grid
             out_channels=self.lifting_dim,
-            kind=lift_cfg.get("kind", "linear"),
             kernel_size=lift_cfg.get("kernel_size", 1),
             dilation=lift_cfg.get("dilation", 1),
             hidden=lift_cfg.get("hidden"),
@@ -457,7 +404,6 @@ class STU2d(nn.Module):
             num_eigenfunc=num_eigenfunc, 
             basis_cache=basis_cache,
             lift_cfg={
-                "kind": "linear",
                 "kernel_size": 5,
                 "dilation": 1,
                 "hidden": [self.lifting_dim, self.lifting_dim],

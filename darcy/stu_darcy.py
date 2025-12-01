@@ -286,4 +286,84 @@ if __name__ == "__main__":
 
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 300G -n 32  -o /u/noamkoren/SVDNO/darcy_16_128_stu.txt python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py
+
+
+
+
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_24_64_24.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 24 \
+  --lifting_dim 64
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_24_32_24.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 24 \
+  --lifting_dim 32
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_16_64_16.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 64
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_16_32_16.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32
+  
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_16_128_16.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 128
+  
+  
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_20_64_20.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_20_32_20.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 32
+  
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_16_16_16.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 16
+  
+  
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_12_64_12.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 64
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_12_32_12.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 32
+  
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/darcy_12_128_12.txt \
+  python -u /u/noamkoren/SVDNO/darcy/stu_darcy.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 128
 """

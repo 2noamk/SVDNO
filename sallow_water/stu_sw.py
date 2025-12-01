@@ -185,9 +185,9 @@ def main():
         test_ratio=args.test_ratio,
         )
         
-    x_train=x_train[:5]
-    x_test=x_test[:5]
-    y_test=y_test[:5]
+    # x_train=x_train[:5]
+    # x_test=x_test[:5]
+    # y_test=y_test[:5]
     
 
     print(f"[INFO] x_train.shape: {x_train.shape}")
@@ -274,4 +274,65 @@ if __name__ == "__main__":
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 300G -n 32  -o /u/noamkoren/SVDNO/sw_24_stu.txt python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py
 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_4_64_4.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 4 \
+  --lifting_dim 64
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_8_64_8.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 8 \
+  --lifting_dim 64
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_12_64_12.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 64
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_16_64_16.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 64
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_16_32_16.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32
+  
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_16_128_16.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 128
+  
+  
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_64_20.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_32_20.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 32
+  
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_128_20.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 128
+  
 """
