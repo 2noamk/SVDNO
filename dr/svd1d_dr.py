@@ -110,6 +110,6 @@ build_and_train_model(
 )
 
 """
-bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/dr.txt python -u /u/noamkoren/SVDNO/dr/svd1d_dr.py
+bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/dr_svd.txt python -u /u/noamkoren/SVDNO/dr/svd1d_dr.py
 
 """

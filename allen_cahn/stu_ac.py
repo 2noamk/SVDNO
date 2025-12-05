@@ -12,7 +12,7 @@ Invoke similarly to svd1d_ds.py, e.g.:
 
     python stu_ac.py \
         --data_path /u/noamkoren/SVDNO/data/ac1d/1D_Allen-Cahn_0.0001_5.hdf5.zip \
-        --num_eigenfunc 32 --lifting_dim 64
+        --num_eigenfunc 16 --lifting_dim 64
 """
 
 import argparse
@@ -280,7 +280,7 @@ if __name__ == "__main__":
 
 
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_mlp.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac.py \
   --num_eigenfunc 16 \
   --lifting_dim 64

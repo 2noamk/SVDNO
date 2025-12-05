@@ -119,6 +119,6 @@ build_and_train_model(
 log_mem("end", proc)
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/sw.txt python -u /u/noamkoren/SVDNO/sallow_water/svd2d_sw.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/sw_svd.txt python -u /u/noamkoren/SVDNO/sallow_water/svd2d_sw.py
 
 """

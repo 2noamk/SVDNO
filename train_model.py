@@ -273,7 +273,7 @@ def train_and_test(model, train_loader, test_loader,
         test_lm_loss[ep] = test_lm
         
         t2 = default_timer()
-        print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-orn-{:0.4f}, Train-L2-{:0.4f}, Test-orn-{:0.4f}, Test-L2-{:0.4f}, Test-Lm-{:0.4f}'
+        print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-orn-{:0.4f}, Train-L2-{:0.4f}, Test-orn-{:0.4f}, Test-L2-{:0.10f}, Test-Lm-{:0.10f}'
             .format(ep, t2-t1, train_mse, train_orn, train_l2, test_orn, test_l2, test_lm))
         last_test_loss = test_l2
         last_test_orn = test_orn
@@ -338,7 +338,12 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         kernel_layers=kernel_layers,
         device=device
         ).to(device)
-        
+    
+    # Count model parameters
+    num_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    print(f"\n==== Model Parameter Count ====")
+    print(f"Total trainable parameters: {num_params:,}\n")
+
     last_test_loss, last_test_orn, test_lm = train_and_test(
         model=model, 
         train_loader=train_loader,

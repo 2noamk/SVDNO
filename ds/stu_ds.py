@@ -12,7 +12,7 @@ Invoke similarly to svd1d_ds.py, e.g.:
 
     python stu_ds.py \
         --data_path /u/noamkoren/SVDNO/data/ds/ds.hdf5 \
-        --num_eigenfunc 32 --lifting_dim 64
+        --num_eigenfunc 20 --lifting_dim 32
 """
 
 import argparse
@@ -82,13 +82,13 @@ def get_args():
     parser.add_argument(
         "--num_eigenfunc",
         type=int,
-        default=16,
+        default=20,
         help="Number of eigenfunctions / STU modes (k_space).",
     )
     parser.add_argument(
         "--lifting_dim",
         type=int,
-        default=64,
+        default=32,
         help="Latent width C in STU; matches SVD1d lifting_dim.",
     )
     parser.add_argument(
@@ -272,7 +272,7 @@ if __name__ == "__main__":
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_full_linear_stu.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_mlp.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds.py\
   --num_eigenfunc 20 \
   --lifting_dim 32

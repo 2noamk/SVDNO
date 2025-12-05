@@ -11,9 +11,13 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SVDNO/baselines/uno/")
-from train_func_uno import *
-from uno import UNO1d
+sys.path.append("/u/noamkoren/SVDNO/")
+from read_data import read_single_data
+
+sys.path.append("/u/noamkoren/SVDNO/baselines")
+sys.path.append("/u/noamkoren/SVDNO/baselines/uno")
+from uno import *
+from train_baseline import *
 
 random_seed = 0
 torch.manual_seed(random_seed)
@@ -27,7 +31,7 @@ import os
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 """ Model configurations """
-data_path  = "/u/noamkoren/SVDNO/data/ch1/ch1.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/ca/ca.hdf5"
 data_name = 'ch'
 
 batch_size = 50
@@ -64,7 +68,7 @@ print(x_train.shape, x_test.shape, y_test.shape)
 model = UNO1d(in_channels=in_channel, out_channels=out_dim, width=20, pad=9, factor=1, initial_step=initial_step).to(device)
 
     
-last_test_loss = train_and_test(
+last_test_loss = train_and_test_grid(
     model=model, 
     train_loader=train_loader,
     test_loader=test_loader, 
@@ -72,14 +76,14 @@ last_test_loss = train_and_test(
     ntest=ntest, 
     epochs=epochs,
     batch_size=batch_size,
+    in_channels=in_channel,
     learning_rate=learning_rate,
     step_size=step_size, 
     gamma=gamma, 
-    in_dim=in_dim,
     out_dim=out_dim,
     loss_type=loss_type,
     grid_size=grid_size,
-    device=device,
+    device=device, 
     )
 
 torch.cuda.empty_cache()

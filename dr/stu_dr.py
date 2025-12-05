@@ -12,7 +12,7 @@ Invoke similarly to svd1d_dr.py, e.g.:
 
     python stu_dr.py \
         --data_path /u/noamkoren/SVDNO/data/dr/ReacDiff_Nu0.5_Rho1.0.hdf5 \
-        --num_eigenfunc 32 --lifting_dim 64
+        --num_eigenfunc 20 --lifting_dim 64
 """
 
 import argparse
@@ -82,7 +82,7 @@ def get_args():
     parser.add_argument(
         "--num_eigenfunc",
         type=int,
-        default=24,
+        default=20,
         help="Number of eigenfunctions / STU modes (k_space).",
     )
     parser.add_argument(
@@ -275,7 +275,7 @@ if __name__ == "__main__":
 
 
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/dr_20_64_full_linear_stu.txt \
+  -o /u/noamkoren/SVDNO/dr_20_64_mlp.txt \
   python -u /u/noamkoren/SVDNO/dr/stu_dr.py\
   --num_eigenfunc 20 \
   --lifting_dim 64
