@@ -80,8 +80,9 @@ def build_stu_basis_rfft_3d(
         phi_x = Vx_top[i]  # (grid_size_x,)
         phi_y = Vy_top[i]  # (grid_size_y,)
         phi_z = Vz_top[i]  # (grid_size_z,)
-        phi_3d = torch.outer(phi_x, phi_y, phi_z)  # (grid_size_x, grid_size_y, grid_size_z)
-        phi_f_3d = torch.fft.rfft3(phi_3d, s=(grid_size_x, grid_size_y, grid_size_z))  # (grid_size_x, grid_size_y, grid_size_z_r)
+        phi_3d = torch.einsum('i,j,k->ijk', (phi_x, phi_y, phi_z))  # (grid_size_x, grid_size_y, grid_size_z)
+
+        phi_f_3d = torch.fft.fftn(phi_3d, s=(grid_size_x, grid_size_y, grid_size_z_r))  # (grid_size_x, grid_size_y, grid_size_z_r)
         Phi_f[l_idx] = phi_f_3d.to(torch.complex64)
         l_idx += 1
 
@@ -153,14 +154,14 @@ class STULayer3D(nn.Module):
         z = self.norm(x.permute(0, 2, 3, 4, 1)).permute(0, 4, 1, 2, 3)  # (batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z)
 
         # 3D RFFT over spatial dimensions
-        Xf = torch.fft.rfft3(z, dim=(-3, -2, -1))  # (batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z_r) What is grid_size_y_r, why not grid_size_x_r also?
+        Xf = torch.fft.rfftn(z, dim=(-3, -2, -1))  # (batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z_r) What is grid_size_y_r, why not grid_size_x_r also?
 
         # Project onto num_hilbert_functions modes with Phi_f:
         #   Xf (batch_size, lifting_dim, 1, grid_size_x, grid_size_y, grid_size_z_r) * Phi_f^* (1, 1, num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z_r)
         Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z_r) what exactly does this do?
 
         # Back to spatial domain (circular) via inverse rfft2
-        U = torch.fft.irfft3(Uf, s=(self.grid_size_x, self.grid_size_y, self.grid_size_z), dim=(-3, -2, -1))  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z)
+        U = torch.fft.irfftn(Uf, s=(self.grid_size_x, self.grid_size_y, self.grid_size_z), dim=(-3, -2, -1))  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z)
 
         # b d l x y z, l h d -> b h l x y z
         U_mix = torch.einsum("bdlxyz,lhd->bhlxyz", U, self.Theta) # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z)
@@ -328,6 +329,7 @@ class StackedSTU3D(nn.Module):
         Phi = build_stu_basis_rfft_3d(
             grid_size_x=self.grid_size_x,
             grid_size_y=self.grid_size_y,
+            grid_size_z=self.grid_size_z,
             num_eigenfunc=num_eigenfunc,
             basis="hilbert",
             cache_dir=basis_cache,

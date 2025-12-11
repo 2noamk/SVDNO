@@ -2,7 +2,7 @@
 """
 STU3d on MX data
 
-- Uses the SAME data loader: `read_mult_data` (deepONet-style SW data)
+- Uses the SAME data loader: `read_mult_data` (deepONet-style MX data)
 - Uses the SAME training helper: `build_and_train_model`
 - Swaps the model from `SVD1d` to `STU1d` (spatial STU operator)
 
@@ -24,7 +24,7 @@ sys.path.append("/u/noamkoren/SVDNO/")
 from read_data import read_mult_data
 from train_model import build_and_train_model
 from utils import log_mem
-from stu3d_mlp import STU3d
+from stu3d_mlp_vars import STU3d
 
 
 # =========================================================
@@ -78,14 +78,14 @@ def get_args():
     parser.add_argument(
         "--num_eigenfunc",
         type=int,
-        default=2,
+        default=16,
         help="Number of eigenfunctions / STU modes (k_space).",
     )
 
     parser.add_argument(
         "--lifting_dim",
         type=int,
-        default=12,
+        default=16,
         help="Latent width C in STU; matches SVD1d lifting_dim.",
     )
     parser.add_argument(
@@ -166,9 +166,9 @@ def main():
     np.random.seed(args.random_seed)
 
     # -----------------------------------------------------
-    # 1) Load SW DeepONet-style data
+    # 1) Load MX DeepONet-style data
     # -----------------------------------------------------
-    print(f"[INFO] Loading SW data from: {args.data_path}")
+    print(f"[INFO] Loading MX data from: {args.data_path}")
 
     
     x_train, x_test, y_test, train_loader, test_loader = read_mult_data(
@@ -181,17 +181,17 @@ def main():
         test_ratio=args.test_ratio,
         )
         
-    x_train=x_train[:1]
-    x_test=x_test[:1]
-    y_test=y_test[:1]
+    # x_train=x_train[:1]
+    # x_test=x_test[:1]
+    # y_test=y_test[:1]
     
 
     print(f"[INFO] x_train.shape: {x_train.shape}")
     print(f"[INFO] x_test.shape:  {x_test.shape}")
     print(f"[INFO] y_test.shape:  {y_test.shape}")
 
-    # 3D case: (a(x, y, z)=N, x, y, z, t=out_dim, vars) for this case
-    if x_train.ndim != 5 or y_test.ndim != 5:
+    # 3D case: (a(x, y, z)=N, x, y, z, t=out_dim, num_vars) for this case
+    if x_train.ndim != 6 or y_test.ndim != 6:
         raise RuntimeError(
             f"Expected 6D spatial DeepONet data: x,y,z ∈ ℝ^{'{N×X×Y×Z×T×VAR}'}, "
             f"got {x_train.ndim} x_train {x_train.shape}, y_test {y_test.shape}"
@@ -202,10 +202,10 @@ def main():
     grid_size=(x_test.shape[1], x_test.shape[2], x_test.shape[3])  # Assuming cube grid for 3D data
     in_dim = x_train.shape[-2]
     out_dim = y_test.shape[-2]
-    vars = y_test.shape[-1]
+    num_vars = y_test.shape[-1]
 
     print(f"[INFO] N_train={N_train}, N_test={N_test}")
-    print(f"[INFO] grid_size={grid_size}, in_dim={in_dim}, out_dim={out_dim}, vars={vars}")
+    print(f"[INFO] grid_size={grid_size}, in_dim={in_dim}, out_dim={out_dim}, num_vars={num_vars}")
 
     # For consistency with svd1d_ds:
     #   grid_range is usually 1.0 for x ∈ [0,1].
@@ -250,6 +250,7 @@ def main():
         kernel_layers=args.kernel_layers,
         in_dim=in_dim,
         out_dim=out_dim,
+        num_vars=num_vars,
         device=device,
         loss_type=args.loss_type,
         y_normalizer=None,
@@ -269,8 +270,19 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 300G -n 32  -o /u/noamkoren/SVDNO/mx3_stu.txt python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 100G -n 32  -o /u/noamkoren/SVDNO/mx3_stu.txt python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py
 
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx3_16_16_mlp.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 16 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
   -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \

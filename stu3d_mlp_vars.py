@@ -47,12 +47,12 @@ def build_stu_basis_rfft_3d(
 
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_path = cache_dir / f"{basis}_rfft2d_grid_size_x{grid_size_x}_grid_size_y{grid_size_y}_grid_size_z{grid_size_z}_l{num_eigenfunc}.pt"
+    cache_path = cache_dir / f"{basis}_rfft3d_grid_size_x{grid_size_x}_grid_size_y{grid_size_y}_grid_size_z{grid_size_z}_l{num_eigenfunc}.pt"
 
-    if cache_path.exists():
-        payload = torch.load(cache_path, map_location="cpu")
-        Phi_f = payload["eigfuncs_rfft2d"]
-        return Phi_f.to(torch.complex64)
+    # if cache_path.exists():
+    #     payload = torch.load(cache_path, map_location="cpu")
+    #     Phi_f = payload["eigfuncs_rfft3d"]
+    #     return Phi_f.to(torch.complex64)
          
     # Build 1D Hilbert eigenvectors in spatial domain for each axis
     Zx = torch.tensor(hilbert(grid_size_x), dtype=torch.float64)
@@ -68,7 +68,7 @@ def build_stu_basis_rfft_3d(
     Zz = torch.tensor(hilbert(grid_size_z), dtype=torch.float64)
     wz, Vz = torch.linalg.eigh(Zz)  # (grid_size_z,), (grid_size_z, grid_size_z)
     idx_z = torch.argsort(wz, descending=True)[:num_eigenfunc]
-    Vz_top = Vy.T[idx_z]            # (num_eigenfunc, grid_size_z)
+    Vz_top = Vz.T[idx_z]            # (num_eigenfunc, grid_size_z)
 
 
     # Build separable 3D basis functions and take rfft2
@@ -80,8 +80,8 @@ def build_stu_basis_rfft_3d(
         phi_x = Vx_top[i]  # (grid_size_x,)
         phi_y = Vy_top[i]  # (grid_size_y,)
         phi_z = Vz_top[i]  # (grid_size_z,)
-        phi_3d = torch.outer(phi_x, phi_y, phi_z)  # (grid_size_x, grid_size_y, grid_size_z)
-        phi_f_3d = torch.fft.rfft3(phi_3d, s=(grid_size_x, grid_size_y, grid_size_z))  # (grid_size_x, grid_size_y, grid_size_z_r)
+        phi_3d = torch.einsum('i,j,k->ijk', (phi_x, phi_y, phi_z))  # (grid_size_x, grid_size_y, grid_size_z)
+        phi_f_3d = torch.fft.rfftn(phi_3d, s=(grid_size_x, grid_size_y, grid_size_z))  # (grid_size_x, grid_size_y, grid_size_z_r)
         Phi_f[l_idx] = phi_f_3d.to(torch.complex64)
         l_idx += 1
 
@@ -136,36 +136,36 @@ class STULayer3D(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        x: (batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z, vars)
+        x: (batch_size, num_vars, lifting_dim, grid_size_x, grid_size_y, grid_size_z)
         """
-        batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z, vars = x.shape
+        batch_size, num_vars, lifting_dim, grid_size_x, grid_size_y, grid_size_z = x.shape
         assert lifting_dim == self.lifting_dim and grid_size_x == self.grid_size_x and grid_size_y == self.grid_size_y and grid_size_z == self.grid_size_z
 
         if x.dtype != torch.float32:
             x = x.to(torch.float32)
 
-        # LayerNorm over channels, keep shape (batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z, vars)
-        z = self.norm(x.permute(0, 2, 3, 4, 5, 1)).permute(0, 5, 1, 2, 3, 4)  # (batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z, vars)
+        # LayerNorm over channels, keep shape (batch_size, num_vars, lifting_dim, grid_size_x, grid_size_y, grid_size_z)
+        z = self.norm(x.permute(0, 1, 3, 4, 5, 2)).permute(0, 1, 5, 2, 3, 4)  # (batch_size, num_vars, lifting_dim, grid_size_x, grid_size_y, grid_size_z)
 
         # 3D RFFT over spatial dimensions
-        Xf = torch.fft.rfft3(z, dim=(-4, -3, -2))  # (batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z_r, vars)
+        Xf = torch.fft.rfftn(z, dim=(-3, -2, -1))  # (batch_size, num_vars, lifting_dim, grid_size_x, grid_size_y, grid_size_z_r)
 
         # Project onto num_hilbert_functions modes with Phi_f:
-        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z_r, vars)
+        Uf = Xf.unsqueeze(3) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0).unsqueeze(0)  # (batch_size, num_vars, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z_r)
 
         # Back to spatial domain (circular) via inverse rfft3
-        U = torch.fft.irfft3(Uf, s=(self.grid_size_x, self.grid_size_y, self.grid_size_z), dim=(-4, -3, -2))  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z, vars)
+        U = torch.fft.irfftn(Uf, s=(self.grid_size_x, self.grid_size_y, self.grid_size_z), dim=(-3, -2, -1))  # (batch_size, num_vars, lifting_dim,num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z)
 
-        # b d l x y z, l h d -> b h l x y z
-        U_mix = torch.einsum("bdlxyz,lhd->bhlxyz", U, self.Theta)  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z, vars)
+        # b v d l x y z, l h d -> b v h l x y z
+        U_mix = torch.einsum("bvdlxyz,lhd->bvhlxyz", U, self.Theta)  # (batch_size, num_vars, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z)
 
         # Aggregate over modes
-        S = U_mix.sum(dim=2)  # (batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z, vars)
+        S = U_mix.sum(dim=3)  # (batch_size, num_vars, lifting_dim, grid_size_x, grid_size_y, grid_size_z)
         
         # ---- Flash-STU MLP ----
-        H = self.mlp_fc1(S)
+        H = self.mlp_fc1(S.reshape(-1, self.lifting_dim, self.grid_size_x, self.grid_size_y, self.grid_size_z))
         H = self.act(H)
-        out = self.mlp_fc2(H)
+        out = self.mlp_fc2(H).reshape(batch_size, num_vars, self.lifting_dim, self.grid_size_x, self.grid_size_y, self.grid_size_z)
 
         # Residual
         return x + out
@@ -176,7 +176,7 @@ class STULayer3D(nn.Module):
 # =========================================================
 class LocalLift3D(nn.Module):
     """
-    Local lifting from (batch_size, in_channels, vars, grid_size_x, grid_size_y, grid_size_z) → (batch_size, out_channels, vars, grid_size_x, grid_size_y, grid_size_z).
+    Local lifting from (batch_size, num_vars, in_channels, grid_size_x, grid_size_y, grid_size_z) → (batch_size, num_vars, out_channels, grid_size_x, grid_size_y, grid_size_z).
     """
     def __init__(
         self,
@@ -221,10 +221,9 @@ class LocalLift3D(nn.Module):
             raise ValueError(f"Unknown norm: {norm}")
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        y = self.net(x)  # Keep the variable dimension intact
-        return self.norm(y)
-
-
+        batch_size, num_vars, in_channels, grid_size_x, grid_size_y, grid_size_z = x.shape  # (batch_size, num_vars, in_channels, grid_size_x, grid_size_y, grid_size_z)
+        y = self.net(x.reshape(-1, in_channels, grid_size_x, grid_size_y, grid_size_z))  # Keep the variable dimension intact
+        return self.norm(y).reshape(batch_size, num_vars, self.out_channels, grid_size_x, grid_size_y, grid_size_z)
 class add_3d_grid(nn.Module):
     """
     Add 3D grid
@@ -234,17 +233,44 @@ class add_3d_grid(nn.Module):
         self.grid_range = grid_range
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: (batch_size, in_channel, grid_size_x, grid_size_y, grid_size_z)
-        batch_size, in_channels, grid_size_x, grid_size_y, grid_size_z = x.shape
+        # x: (batch_size, num_vars, in_channel, grid_size_x, grid_size_y, grid_size_z)
+        batch_size, num_vars, in_channels, grid_size_x, grid_size_y, grid_size_z = x.shape
         device, dtype = x.device, x.dtype
+
         ys = torch.linspace(0, self.grid_range, grid_size_x, device=device, dtype=dtype)
         xs = torch.linspace(0, self.grid_range, grid_size_y, device=device, dtype=dtype)
         zs = torch.linspace(0, self.grid_range, grid_size_z, device=device, dtype=dtype)
+
         zz, yy, xx = torch.meshgrid(zs, ys, xs, indexing="ij")  # (grid_size_x, grid_size_y, grid_size_z)
-        yy = yy.expand(batch_size, 1, grid_size_x, grid_size_y, grid_size_z)
-        xx = xx.expand(batch_size, 1, grid_size_x, grid_size_y, grid_size_z)
-        zz = zz.expand(batch_size, 1, grid_size_x, grid_size_y, grid_size_z)
-        return torch.cat([x, zz, yy, xx], dim=1)
+
+        # Add batch and num_vars dimensions for the grid, no need for expand
+        zz = zz.unsqueeze(0).unsqueeze(0).expand(batch_size, num_vars, -1, -1, -1, -1)
+        yy = yy.unsqueeze(0).unsqueeze(0).expand(batch_size, num_vars, -1, -1, -1, -1)
+        xx = xx.unsqueeze(0).unsqueeze(0).expand(batch_size, num_vars, -1, -1, -1, -1)
+
+        # Concatenate the grid with the input tensor
+        return torch.cat([x, zz, yy, xx], dim=2)  # (batch_size, num_vars, in_channels + 3, grid_size_x, grid_size_y, grid_size_z)
+
+# class add_3d_grid(nn.Module):
+#     """
+#     Add 3D grid
+#     """
+#     def __init__(self, grid_range: float = 1.0):
+#         super().__init__()
+#         self.grid_range = grid_range
+
+#     def forward(self, x: torch.Tensor) -> torch.Tensor:
+#         # x: (batch_size, num_vars, in_channel, grid_size_x, grid_size_y, grid_size_z)
+#         batch_size, num_vars, in_channels, grid_size_x, grid_size_y, grid_size_z = x.shape
+#         device, dtype = x.device, x.dtype
+#         ys = torch.linspace(0, self.grid_range, grid_size_x, device=device, dtype=dtype)
+#         xs = torch.linspace(0, self.grid_range, grid_size_y, device=device, dtype=dtype)
+#         zs = torch.linspace(0, self.grid_range, grid_size_z, device=device, dtype=dtype)
+#         zz, yy, xx = torch.meshgrid(zs, ys, xs, indexing="ij")  # (grid_size_x, grid_size_y, grid_size_z)
+#         yy = yy.expand(batch_size, num_vars, 1, grid_size_x, grid_size_y, grid_size_z)
+#         xx = xx.expand(batch_size, num_vars, 1, grid_size_x, grid_size_y, grid_size_z)
+#         zz = zz.expand(batch_size, num_vars, 1, grid_size_x, grid_size_y, grid_size_z)
+#         return torch.cat([x, zz, yy, xx], dim=1)
 
 # =========================================================
 # 4) Stacked spatial-only STU for 3D
@@ -256,7 +282,7 @@ class StackedSTU3D(nn.Module):
     Spatial-only STU stack for 3D inputs.
 
     I/O:
-      forward(a): a (batch_size, in_channels, vars, grid_size_x, grid_size_y, grid_size_z) -> (batch_size, out_channels, vars, grid_size_x, grid_size_y, grid_size_z)
+      forward(a): a (batch_size, num_vars, in_channels, grid_size_x, grid_size_y, grid_size_z) -> (batch_size, num_vars, out_channels, grid_size_x, grid_size_y, grid_size_z)
     """
     def __init__(
         self,
@@ -304,6 +330,7 @@ class StackedSTU3D(nn.Module):
         Phi = build_stu_basis_rfft_3d(
             grid_size_x=self.grid_size_x,
             grid_size_y=self.grid_size_y,
+            grid_size_z=self.grid_size_z,
             num_eigenfunc=num_eigenfunc,
             basis="hilbert",
             cache_dir=basis_cache,
@@ -319,19 +346,19 @@ class StackedSTU3D(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-          - x: (batch_size, in_channels, grid_size_x, grid_size_y, grid_size_z)
+          - x: (batch_size, num_vars, in_channels, grid_size_x, grid_size_y, grid_size_z)
         """
         assert x.dim() == 6, f"Expected 6D input, got {x.shape}"
-        batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z, vars = x.shape
+        batch_size, num_vars, lifting_dim, grid_size_x, grid_size_y, grid_size_z = x.shape
         assert lifting_dim == self.in_channels and grid_size_x == self.grid_size_x and grid_size_y == self.grid_size_y and grid_size_z == self.grid_size_z, \
-            f"Expected (batch_size,{self.in_channels},{self.grid_size_x},{self.grid_size_y},{self.grid_size_z},{vars}), got {x.shape}"
+            f"Expected (batch_size,{vars},{self.in_channels},{self.grid_size_x},{self.grid_size_y},{self.grid_size_z}), got {x.shape}"
 
-        h = self.concat_grid(x) # (batch_size, in_channels + 3, grid_size_x, grid_size_y, grid_size_z,vars)
-        h = self.lift(h)    # (batch_size, lifting_dim, grid_size_x, grid_size_y, grid_size_z,vars)
+        h = self.concat_grid(x) # (batch_size, num_vars, in_channels + 3, grid_size_x, grid_size_y, grid_size_z)
+        h = self.lift(h)    # (batch_size, num_vars, lifting_dim, grid_size_x, grid_size_y, grid_size_z)
         for layer in self.layers:
             h = layer(h)
-        y = self.head(h)
-        return y  # (batch_size, out_channels, grid_size_x, grid_size_y, grid_size_z,vars)
+        y = self.head(h.reshape(-1, self.lifting_dim, grid_size_x, grid_size_y, grid_size_z)) # (batch_size * num_vars, out_dim, grid_size_x, grid_size_y, grid_size_z)
+        return y.reshape(batch_size, num_vars, self.out_dim, grid_size_x, grid_size_y, grid_size_z)  # (batch_size, num_vars, out_channels, grid_size_x, grid_size_y, grid_size_z)
 
 
 # =========================================================
@@ -410,17 +437,17 @@ class STU3d(nn.Module):
 
     def forward(self, x: torch.Tensor, grid: Optional[torch.Tensor] = None) -> torch.Tensor:
         """
-        x: (batch_size, grid_size_x, grid_size_y, grid_size_z, in_channels, vars)
+        x: (batch_size, grid_size_x, grid_size_y, grid_size_z, in_channels, num_vars)
 
         Returns
         -------
-        y: (batch_size, grid_size_x, grid_size_y, grid_size_z, out_channels, vars)
+        y: (batch_size, grid_size_x, grid_size_y, grid_size_z, out_channels, num_vars)
         """
-        assert x.dim() == 6, f"Expected (batch_size,grid_size_x,grid_size_y,grid_size_z,in_channels, vars), got {x.shape}"
-        batch_size, grid_size_x, grid_size_y,  grid_size_z, in_channels, vars = x.shape
+        assert x.dim() == 6, f"Expected (batch_size,grid_size_x,grid_size_y,grid_size_z,in_channels, num_vars), got {x.shape}"
+        batch_size, grid_size_x, grid_size_y,  grid_size_z, in_channels, num_vars = x.shape
         assert in_channels == self.in_channels, f"in_channels mismatch: {in_channels} vs {self.in_channels}"
         
-        x_ch_first = x.permute(0, 4, 5, 1, 2, 3).contiguous() # (batch_size, in_channels, vars, grid_size_x, grid_size_y, grid_size_z)
-        y = self.core(x_ch_first)  # (batch_size, out_channels, vars, grid_size_x, grid_size_y, grid_size_z)
-        return y.permute(0, 3, 4, 5, 1, 2).contiguous() # (batch_size, grid_size_x, grid_size_y, grid_size_z, out_channels, vars)
+        x_ch_first = x.permute(0, 5, 4, 1, 2, 3).contiguous() # (batch_size, num_vars, in_channels, grid_size_x, grid_size_y, grid_size_z)
+        y = self.core(x_ch_first)  # (batch_size, num_vars, out_channels, grid_size_x, grid_size_y, grid_size_z)
+        return y.permute(0, 3, 4, 5, 2, 1).contiguous() # (batch_size, grid_size_x, grid_size_y, grid_size_z, out_channels, num_vars)
 

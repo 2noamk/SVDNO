@@ -99,7 +99,7 @@ def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, 
 
 def train_and_test(model, train_loader, test_loader, 
                    ntrain, ntest, epochs, batch_size,
-                   learning_rate, step_size, gamma, grid_size, in_dim=1, out_dim=0,
+                   learning_rate, step_size, gamma, grid_size, in_dim=1, out_dim=0, num_vars=0,
                    loss_type='l2', y_normalizer=None, mno=False, no_orth=False,
                    plot=False, save_model=False, data_name="", device='cuda'):
     
@@ -147,11 +147,16 @@ def train_and_test(model, train_loader, test_loader,
                 orn_loss = False
                 out = model_output
             
-            if out_dim:
+            if out_dim and num_vars == 0:
                 if isinstance(grid_size, int):
                     out = out.reshape(batch_size, grid_size, out_dim)
                 else:
                     out = out.reshape(batch_size, *grid_size, out_dim)
+            if out_dim and num_vars:
+                if isinstance(grid_size, int):
+                    out = out.reshape(batch_size, grid_size, out_dim, num_vars)
+                else:
+                    out = out.reshape(batch_size, *grid_size, out_dim, num_vars)
             else:
                 if isinstance(grid_size, int):
                     out = out.reshape(batch_size, grid_size)
@@ -217,17 +222,23 @@ def train_and_test(model, train_loader, test_loader,
                 else: 
                     orn_loss = False
                     out = model_output
-
-                if out_dim:
+                
+                if out_dim and num_vars == 0:
                     if isinstance(grid_size, int):
                         out = out.reshape(batch_size, grid_size, out_dim)
                     else:
                         out = out.reshape(batch_size, *grid_size, out_dim)
+                if out_dim and num_vars:
+                    if isinstance(grid_size, int):
+                        out = out.reshape(batch_size, grid_size, out_dim, num_vars)
+                    else:
+                        out = out.reshape(batch_size, *grid_size, out_dim, num_vars)
                 else:
                     if isinstance(grid_size, int):
                         out = out.reshape(batch_size, grid_size)
                     else:
                         out = out.reshape(batch_size, *grid_size)
+                        
                 if out_dim == 1:
                     out = out.squeeze(-1)    
                 if y_normalizer != None: out = y_normalizer.decode(out)
@@ -321,7 +332,7 @@ def train_and_test(model, train_loader, test_loader,
 
 def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
                 ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
-                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, mlp_type, kernel_layers=4, in_dim=1, out_dim=0, device='cuda',
+                learning_rate, step_size, gamma, grid_size, in_channel, grid_range, mlp_type, kernel_layers=4, in_dim=1, out_dim=0, num_vars=0, device='cuda',
                 loss_type='l2', y_normalizer=None, random_seed=0, plot=True, mno=False, no_orth=False, model_name='svd'):
     # if not no_random_seedturn
     
@@ -357,6 +368,7 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         gamma=gamma, 
         in_dim=in_dim,
         out_dim=out_dim,
+        num_vars=num_vars,
         loss_type=loss_type,
         y_normalizer=y_normalizer,
         grid_size=grid_size,
