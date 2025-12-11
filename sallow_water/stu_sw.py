@@ -207,6 +207,7 @@ def main():
     in_dim = x_train.shape[-1]
     out_dim = y_test.shape[-1]
 
+    print(f"[INFO] seed={args.random_seed}")
     print(f"[INFO] N_train={N_train}, N_test={N_test}")
     print(f"[INFO] grid_size={grid_size}, in_dim={in_dim}, out_dim={out_dim}")
 
@@ -276,63 +277,86 @@ if __name__ == "__main__":
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/sw_20_64_mlp.txt \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
   python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
   --num_eigenfunc 20 \
-  --lifting_dim 64
+  --lifting_dim 64 \
+  --random_seed 0
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/sw_8_64_8.txt \
-  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
-  --num_eigenfunc 8 \
-  --lifting_dim 64
-  
-bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/sw_12_64_12.txt \
-  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
-  --num_eigenfunc 12 \
-  --lifting_dim 64
-  
-bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/sw_16_64_16.txt \
-  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
-  --num_eigenfunc 16 \
-  --lifting_dim 64
-  
-bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/sw_16_32_16.txt \
-  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
-  --num_eigenfunc 16 \
-  --lifting_dim 32
-  
-  
-  
-bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/sw_16_128_16.txt \
-  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
-  --num_eigenfunc 16 \
-  --lifting_dim 128
-  
-  
-
-bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/sw_20_64_20.txt \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
   python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
   --num_eigenfunc 20 \
-  --lifting_dim 64
+  --lifting_dim 64 \
+  --random_seed 1
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/sw_20_32_20.txt \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
   python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
   --num_eigenfunc 20 \
-  --lifting_dim 32
-  
-  
+  --lifting_dim 64 \
+  --random_seed 2
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/sw_20_128_20.txt \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
   python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
   --num_eigenfunc 20 \
-  --lifting_dim 128
+  --lifting_dim 64 \
+  --random_seed 3
   
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 4
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 5
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 0
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 6
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 7
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 8
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 9
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/sw_20_64_stu.txt \
+  python -u /u/noamkoren/SVDNO/sallow_water/stu_sw.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 10
 """

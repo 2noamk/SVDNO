@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """
-STU1d on DS data
+STUsd on SW data
 
-This is a drop-in sibling of svd1d_ca.py:
+This is a drop-in sibling of svd1d_ds.py:
 
-- Uses the SAME data loader: `read_mult_data` (deepONet-style DS data)
+- Uses the SAME data loader: `read_mult_data` (deepONet-style SW data)
 - Uses the SAME training helper: `build_and_train_model`
 - Swaps the model from `SVD1d` to `STU1d` (spatial STU operator)
 
-Invoke similarly to svd1d_ca.py, e.g.:
+Invoke similarly to svd1d_ds.py, e.g.:
 
-    python stu_ca.py \
-        --data_path /u/noamkoren/SVDNO/data/ca/ca.hdf5 \
-        --num_eigenfunc 20 --lifting_dim 32
+    python stu_ds.py \
+        --data_path /u/noamkoren/SVDNO/data/ac2/ac2.hdf5 \
+        --num_eigenfunc 20 --lifting_dim 64
 """
 
 import argparse
@@ -28,7 +28,7 @@ sys.path.append("/u/noamkoren/SVDNO/")
 from read_data import read_single_data
 from train_model import build_and_train_model
 from utils import log_mem
-from stu1d import STU1d
+from stu2d_mlp import STU2d
 
 
 # =========================================================
@@ -36,27 +36,27 @@ from stu1d import STU1d
 # =========================================================
 
 def get_args():
-    parser = argparse.ArgumentParser(description="STU1d on DS data (DeepONet-style).")
+    parser = argparse.ArgumentParser(description="STU2d on SW data (DeepONet-style).")
 
     # Data / paths
     parser.add_argument(
         "--data_path",
         type=str,
-        default="/u/noamkoren/SVDNO/data/ca/ca.hdf5",
-        help="Path to the DS DeepONet HDF5 file.",
+        default="/u/noamkoren/SVDNO/data/ac2d/ac2d.hdf5",
+        help="Path to the ac2 DeepONet HDF5 file.",
     )
     parser.add_argument(
         "--data_name",
         type=str,
-        default="cahnhillard",
-        help="Short name for logging / saving (same as in svd1d_ca).",
+        default="ac2",
+        help="Short name for logging / saving.",
     )
 
     # Resolution & splitting
     parser.add_argument(
         "--reduced_resolution",
         type=int,
-        default=4,
+        default=1,
         help="Spatial downsampling factor r (x -> x[::r]).",
     )
     parser.add_argument(
@@ -69,7 +69,7 @@ def get_args():
         "--initial_step",
         type=int,
         default=1,
-        help="Number of initial time steps used as input (as in svd1d_ca).",
+        help="Number of initial time steps used as input (as in svd1d_ds).",
     )
     parser.add_argument(
         "--test_ratio",
@@ -85,10 +85,11 @@ def get_args():
         default=20,
         help="Number of eigenfunctions / STU modes (k_space).",
     )
+
     parser.add_argument(
         "--lifting_dim",
         type=int,
-        default=32,
+        default=64,
         help="Latent width C in STU; matches SVD1d lifting_dim.",
     )
     parser.add_argument(
@@ -102,13 +103,13 @@ def get_args():
     parser.add_argument(
         "--epochs",
         type=int,
-        default=500,
+        default=200,
         help="Number of training epochs.",
     )
     parser.add_argument(
         "--batch_size",
         type=int,
-        default=50,
+        default=1,
         help="Mini-batch size.",
     )
     parser.add_argument(
@@ -169,42 +170,47 @@ def main():
     np.random.seed(args.random_seed)
 
     # -----------------------------------------------------
-    # 1) Load DS DeepONet-style data
+    # 1) Load SW DeepONet-style data
     # -----------------------------------------------------
-    print(f"[INFO] Loading DS data from: {args.data_path}")
+    print(f"[INFO] Loading SW data from: {args.data_path}")
+
+    
     x_train, x_test, y_test, train_loader, test_loader = read_single_data(
-        file_path = args.data_path,
+        file_path= args.data_path, 
         batch_size=args.batch_size,
-        initial_step=args.initial_step, # 1
-        reduced_resolution=args.reduced_resolution, #4
-        reduced_resolution_t=args.reduced_resolution_t, #1
+        initial_step=args.initial_step,
+        reduced_resolution=args.reduced_resolution,
+        reduced_resolution_t=args.reduced_resolution_t,
         reduced_batch=1,
-        test_ratio=args.test_ratio, #0.1
-    )
+        test_ratio=args.test_ratio,
+        )
+        
+    # x_train=x_train[:5]
+    # x_test=x_test[:5]
+    # y_test=y_test[:5]
     
 
     print(f"[INFO] x_train.shape: {x_train.shape}")
     print(f"[INFO] x_test.shape:  {x_test.shape}")
     print(f"[INFO] y_test.shape:  {y_test.shape}")
 
-    # DeepONet 1D case: x is (N, X, in_dim), y is (N, X, out_dim)
-    if x_train.ndim != 3 or y_test.ndim != 3:
+    # 2D case: (a(x, y)=N, x, y, t=out_dim) for this case
+    if x_train.ndim != 4 or y_test.ndim != 4:
         raise RuntimeError(
-            f"Expected 1D spatial DeepONet data: x,y ∈ ℝ^{'{N×X×C}'}, "
+            f"Expected 4D spatial DeepONet data: x,y ∈ ℝ^{'{N×X×Y×C}'}, "
             f"got x_train {x_train.shape}, y_test {y_test.shape}"
         )
 
     N_train = x_train.shape[0]
     N_test = x_test.shape[0]
-    grid_size = x_train.shape[1]
+    grid_size=(x_test.shape[1], x_test.shape[2])  # Assuming square grid for 2D data
     in_dim = x_train.shape[-1]
     out_dim = y_test.shape[-1]
 
     print(f"[INFO] N_train={N_train}, N_test={N_test}")
     print(f"[INFO] grid_size={grid_size}, in_dim={in_dim}, out_dim={out_dim}")
-    print(f"[INFO] num_eigenfunc={args.num_eigenfunc}, lifting_dim={args.lifting_dim}")
 
-    # For consistency with svd1d_ca:
+    # For consistency with svd1d_ds:
     #   grid_range is usually 1.0 for x ∈ [0,1].
     grid_range = 1.0
     in_channel = in_dim
@@ -212,16 +218,16 @@ def main():
     # -----------------------------------------------------
     # 2) Define STU model class for the training helper
     # -----------------------------------------------------
-    model_class = STU1d
+    model_class = STU2d
 
     # If you want to log memory as in the SVD script
     proc = psutil.Process(os.getpid())
-    log_mem("[STU1d-DS] before training", proc)
+    log_mem("[STU2d-SW] before training", proc)
 
     # -----------------------------------------------------
     # 3) Train via the generic SVD training pipeline
     # -----------------------------------------------------
-    print("[INFO] Starting training (STU1d)...")
+    print("[INFO] Starting training (STU2d)...")
     build_and_train_model(
         data_name=args.data_name,
         model_class=model_class,
@@ -243,7 +249,7 @@ def main():
         grid_size=grid_size,
         in_channel=in_channel,
         grid_range=grid_range,
-        mlp_type="linear",
+        mlp_type=None,                  # SVD-specific; STU ignores it
         kernel_layers=args.kernel_layers,
         in_dim=in_dim,
         out_dim=out_dim,
@@ -254,10 +260,10 @@ def main():
         plot=not args.no_plot,
         mno=False,
         no_orth=True,                   # orthogonality regularization is SVD-specific
-        model_name='stu1d_ca',
+        model_name='stu2d_ac2d'         # for saving purposes,
     )
 
-    log_mem("[STU1d-DS] after training", proc)
+    log_mem("[STU2d-SW] after training", proc)
     print("[INFO] Training finished.")
 
 
@@ -266,49 +272,87 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/ca_16_stu.txt python -u /u/noamkoren/SVDNO/ca/stu_ca.py
-
-
-  
-bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ca_20_32.txt \
-  python -u /u/noamkoren/SVDNO/ca/stu_ca.py\
-  --num_eigenfunc 20 \
-  --lifting_dim 32
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 300G -n 32  -o /u/noamkoren/SVDNO/ac2d_24_stu.txt python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ca_20_64.txt \
-  python -u /u/noamkoren/SVDNO/ca/stu_ca.py\
-  --num_eigenfunc 20 \
-  --lifting_dim 64
-  
-bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ca_20_128.txt \
-  python -u /u/noamkoren/SVDNO/ca/stu_ca.py\
-  --num_eigenfunc 20 \
-  --lifting_dim 128
-  
-  
-  
-  
-  
-bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ca_16_32.txt \
-  python -u /u/noamkoren/SVDNO/ca/stu_ca.py\
+  -o /u/noamkoren/SVDNO/ac2d_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py\
   --num_eigenfunc 16 \
-  --lifting_dim 32
+  --lifting_dim 32 \
+  --random_seed 0
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ca_16_64.txt \
-  python -u /u/noamkoren/SVDNO/ca/stu_ca.py\
+  -o /u/noamkoren/SVDNO/ac2d_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py\
   --num_eigenfunc 16 \
-  --lifting_dim 64
+  --lifting_dim 32 \
+  --random_seed 1
+  
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ca_16_128.txt \
-  python -u /u/noamkoren/SVDNO/ca/stu_ca.py\
+  -o /u/noamkoren/SVDNO/ac2d_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py\
   --num_eigenfunc 16 \
-  --lifting_dim 128
-"""
+  --lifting_dim 32 \
+  --random_seed 2
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac2d_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32 \
+  --random_seed 3
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac2d_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32 \
+  --random_seed 4
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac2d_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32 \
+  --random_seed 5
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac2d_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32 \
+  --random_seed 6
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac2d_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32 \
+  --random_seed 7
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac2d_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32 \
+  --random_seed 8
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac2d_16_32_mlp.txt \
+  python -u /u/noamkoren/SVDNO/ac2/stu_ac2_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32 \
+  --random_seed 9
+  
+  
+  """

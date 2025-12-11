@@ -397,28 +397,57 @@ def read_single_data(
         # Load data
         _data = np.array(f['tensor'], dtype=np.float32)
         nt = min(_data.shape[1], f['t-coordinate'].shape[0]) if 't-coordinate' in f else 1
+        
+        dim = 2 if 'y-coordinate' in f.keys() else 1  # 1-D or 2-D spatial
 
-        # 1D case: [n, t, x]
-        _data = _data[::reduced_batch, ::reduced_resolution_t, ::reduced_resolution]  # downsample
-        _data = np.transpose(_data[:, :, :], (0, 2, 1))  # → [n, x, t]
-        data = _data[:, :, :, None]  # → [n, x, t, 1]
+        if dim == 1:
+            # 1D case: [n, t, x]
+            _data = _data[::reduced_batch, ::reduced_resolution_t, ::reduced_resolution]  # downsample
+            _data = np.transpose(_data[:, :, :], (0, 2, 1))  # → [n, x, t]
+            data = _data[:, :, :, None]  # → [n, x, t, 1]
+            
+            # Coordinates
+            x = np.array(f['x-coordinate'], dtype='f')
+            t = np.array(f['t-coordinate'], dtype='f')[:nt] if 't-coordinate' in f else np.array([0], dtype='f')
 
-        # Coordinates
-        x = np.array(f['x-coordinate'], dtype='f')
-        t = np.array(f['t-coordinate'], dtype='f')[:nt] if 't-coordinate' in f else np.array([0], dtype='f')
+            x = torch.tensor(x, dtype=torch.float)
+            t = torch.tensor(t, dtype=torch.float)
+            
+            
+            X, T = torch.meshgrid(x, t, indexing='ij')  # [x, t]
+            grid = torch.stack((X, T), dim=-1)[::reduced_resolution, ::reduced_resolution_t]  # [x//rr, t//rrt, 2]
 
-        x = torch.tensor(x, dtype=torch.float)
-        t = torch.tensor(t, dtype=torch.float)
+        
 
-        X, T = torch.meshgrid(x, t, indexing='ij')  # [x, t]
-        grid = torch.stack((X, T), dim=-1)[::reduced_resolution, ::reduced_resolution_t]  # [x//rr, t//rrt, 2]
+        else:   
+            # 2D case: [n, t, x, y]
+            _data = _data[::reduced_batch, ::reduced_resolution_t, ::reduced_resolution, ::reduced_resolution]  # downsample
+            _data = np.transpose(_data[:, :, :, :], (0, 2, 3, 1))  # → [n, x, y, t]
+            data = _data[:, :, :, :, None]  # → [n, x, y, t, 1]
+            
+            x = np.array(f['x-coordinate'], dtype='f')
+            y = np.array(f['y-coordinate'], dtype='f')
+            t = np.array(f['t-coordinate'], dtype='f')[:nt] if 't-coordinate' in f else np.array([0], dtype='f')
 
+            x = torch.tensor(x, dtype=torch.float)
+            y = torch.tensor(y, dtype=torch.float)
+            t = torch.tensor(t, dtype=torch.float)
+            
+        
+            X, Y, T = torch.meshgrid(x, y, t, indexing="ij")
+            grid = torch.stack((X, Y, T), dim=-1)[::reduced_resolution, ::reduced_resolution, ::reduced_resolution_t]  # [x//rr, t//rrt, 2]
+
+
+            
     data = torch.tensor(data, dtype=torch.float32)  # [n, x, t, 1]
     total_samples = data.shape[0]
     split_idx = int(total_samples * (1 - test_ratio))
 
     # Inputs: first t steps; Outputs: full sequence
-    x_all = data[:, :, :initial_step, :].squeeze(-1)   # [n, x, initial_step, 1]
+    if dim == 1:
+        x_all = data[:, :, :initial_step, :].squeeze(-1)   # [n, x, initial_step, 1]
+    else:
+        x_all = data[:, :, :, :initial_step, :].squeeze(-1)   # [n, x, y, initial_step, 1]
     y_all = data.squeeze()  # [n, x, t]
 
     x_train = x_all[:split_idx]

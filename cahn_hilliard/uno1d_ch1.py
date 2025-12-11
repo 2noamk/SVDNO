@@ -8,7 +8,7 @@ import numpy as np
 import os
 import sys
 import h5py
-
+import argparse
 from timeit import default_timer
 
 sys.path.append("/u/noamkoren/SVDNO/")
@@ -19,19 +19,28 @@ sys.path.append("/u/noamkoren/SVDNO/baselines/uno")
 from uno import *
 from train_baseline import *
 
-random_seed = 0
-torch.manual_seed(random_seed)
-np.random.seed(random_seed)
-import random
-random.seed(random_seed)
+
+parser = argparse.ArgumentParser(description="FNO.")
+
+
+parser.add_argument(
+    "--random_seed",
+    type=int,
+    default=0,
+    help="Random seed.",
+)
+args = parser.parse_args()
+torch.manual_seed(args.random_seed)
+np.random.seed(args.random_seed)
+
 if torch.cuda.is_available():
-    torch.cuda.manual_seed_all(random_seed)
+    torch.cuda.manual_seed_all(args.random_seed)
 device = ('cuda' if torch.cuda.is_available() else 'cpu')
 import os
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 """ Model configurations """
-data_path  = "/u/noamkoren/SVDNO/data/ca/ca.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/ch/ch.hdf5"
 data_name = 'ch'
 
 batch_size = 50
@@ -92,4 +101,66 @@ torch.cuda.empty_cache()
 
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py
+ 
+ 
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py \
+  --random_seed 0
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py \
+  --random_seed 1
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py \
+  --random_seed 2
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py \
+  --random_seed 3
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py \
+  --random_seed 4
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py \
+  --random_seed 5
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py \
+  --random_seed 6
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py \
+  --random_seed 7
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py \
+  --random_seed 8
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/uno/ch1_uno.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/uno1d_ch1.py \
+  --random_seed 9
 """

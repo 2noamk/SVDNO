@@ -21,7 +21,7 @@ os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
 
 """ Model configurations """
-data_path  = "/u/noamkoren/SVDNO/data/ca/ca.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/ch/ch.hdf5"
 data_name = 'ch'
 
 batch_size = 50
@@ -101,4 +101,33 @@ build_and_train_model(
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/ca_svd_8_64.txt python -u /u/noamkoren/SVDNO/cahn_hilliard/svd1d_ch.py
 
+
+
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ch_svd_5_64.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/svd1d_ch.py\
+  --num_eigenfunc 5 \
+  --lifting_dim 64
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ch_svd_6_64.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/svd1d_ch.py\
+  --num_eigenfunc 6 \
+  --lifting_dim 64
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ch_svd_7_64.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/svd1d_ch.py\
+  --num_eigenfunc 7 \
+  --lifting_dim 64
+  
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ch_svd_8_64.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/svd1d_ch.py\
+  --num_eigenfunc 8 \
+  --lifting_dim 64
 """

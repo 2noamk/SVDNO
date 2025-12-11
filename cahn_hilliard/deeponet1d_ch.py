@@ -21,22 +21,29 @@ from deeponet import *
 from train_baseline import *
 
 import argparse
-parser = argparse.ArgumentParser()
-parser.add_argument("--random_seed", type=int, default=0)
+
+
+parser = argparse.ArgumentParser(description="FNO.")
+
+
+parser.add_argument(
+    "--random_seed",
+    type=int,
+    default=0,
+    help="Random seed.",
+)
 args = parser.parse_args()
-random_seed = args.random_seed
-print(random_seed)
-torch.manual_seed(random_seed)
-np.random.seed(random_seed)
-import random
-random.seed(random_seed)
+torch.manual_seed(args.random_seed)
+np.random.seed(args.random_seed)
+
 if torch.cuda.is_available():
-    torch.cuda.manual_seed_all(random_seed)
+    torch.cuda.manual_seed_all(args.random_seed)
+
 device = ('cuda' if torch.cuda.is_available() else 'cpu')
 import os
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
-data_path  = "/u/noamkoren/SVDNO/data/ca/ca.hdf5"
+data_path  = "/u/noamkoren/SVDNO/data/ch/ch.hdf5"
 data_name = 'cahn_hillard'
 
 batch_size = 50
@@ -102,4 +109,56 @@ torch.cuda.empty_cache()
 
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py
+ 
+ 
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py \
+  --random_seed 0
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py \
+  --random_seed 1
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py \
+  --random_seed 2
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py \
+  --random_seed 3
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py \
+  --random_seed 4
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py \
+  --random_seed 5
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py \
+  --random_seed 6
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py \
+  --random_seed 7
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py \
+  --random_seed 8
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/baselines/deeponet/ch1_deeponet.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/deeponet1d_ch.py \
+  --random_seed 9
 """
