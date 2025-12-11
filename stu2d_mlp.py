@@ -118,13 +118,8 @@ class STULayer2D(nn.Module):
         self.Theta = nn.Parameter(torch.empty(self.num_hilbert_functions, self.lifting_dim, self.lifting_dim))
         nn.init.kaiming_uniform_(self.Theta, a=math.sqrt(5))
 
-        # gated linear unit on the aggregated signal
-        self.glu_val = nn.Conv2d(self.lifting_dim, self.lifting_dim, kernel_size=1)
-        self.glu_gate = nn.Conv2d(self.lifting_dim, self.lifting_dim, kernel_size=1)
-
         # simple per-position normalization over channels
         self.norm = nn.LayerNorm(self.lifting_dim)
-        
         
         # ---- Flash STU MLP block ----
         hidden_dim = 2 * lifting_dim  # expansion ratio like Flash-STU

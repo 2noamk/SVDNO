@@ -495,9 +495,11 @@ def read_mult_data(
         Raw tensors after all slicing.  Shapes:
           *1-D space*   –  `[N, X//r, initial_step, 1]`, `[N_test, …]`, `[N_test, X//r, T//rt, 1]`
           *2-D space*   –  `[N, X//r, Y//r, initial_step, 1]`, …
+          *3-D space*   –  `[N, X//r, Y//r, Z//r, initial_step, 1]`, 
     grid : torch.Tensor
         Coordinate grid after the same down-sampling.  Shape `[X//r, T//rt, 2]` or
-        `[X//r, Y//r, T//rt, 3]`.
+        `[X//r, Y//r, T//rt, 3]` or
+        `[X//r, Y//r, Z//r, T//rt, 4]`.
     train_loader, test_loader : DataLoader
         Shuffled training loader and deterministic test loader.
     """
@@ -519,12 +521,20 @@ def read_mult_data(
             x = torch.tensor(grid_x, dtype=torch.float)
             t = torch.tensor(grid_t[:T_full], dtype=torch.float)
             X, T = torch.meshgrid(x, t, indexing="ij")
-        else:                                            # 2-D
+        if dim == 2:                                           # 2-D
             grid_y = first_group["grid"]["y"][()]
             x  = torch.tensor(grid_x, dtype=torch.float)
             y  = torch.tensor(grid_y, dtype=torch.float)
             t  = torch.tensor(grid_t[:T_full], dtype=torch.float)
             X, Y, T = torch.meshgrid(x, y, t, indexing="ij")
+        if dim == 3:                                           # 3-D
+            grid_y = first_group["grid"]["y"][()]
+            grid_z = first_group["grid"]["z"][()]
+            x  = torch.tensor(grid_x, dtype=torch.float)
+            y  = torch.tensor(grid_y, dtype=torch.float)
+            z  = torch.tensor(grid_z, dtype=torch.float)
+            t  = torch.tensor(grid_t[:T_full], dtype=torch.float)
+            X, Y, Z, T = torch.meshgrid(x, y, z, t, indexing="ij")
 
     # ---------------  load every seed into memory ------------------
     x_list, y_list = [], []
@@ -537,12 +547,19 @@ def read_mult_data(
 
             if dim == 1:
                 dat = dat[::reduced_resolution, ::reduced_resolution_t]          # [X//r, T//rt, v]
-            else:
+            if dim == 2:
                 dat = dat[
                     ::reduced_resolution,
                     ::reduced_resolution,
                     ::reduced_resolution_t,
                 ]                                                                 # [X//r, Y//r, T//rt, v]
+            if dim == 3:
+                dat = dat[
+                    ::reduced_resolution,
+                    ::reduced_resolution,
+                    ::reduced_resolution,
+                    ::reduced_resolution_t,
+                ]                                                                 # [X//r, Y//r, Z//r, T//rt, v]
 
             x_list.append(dat[..., :initial_step, :])   # input slice
             y_list.append(dat)                         # full trajectory
