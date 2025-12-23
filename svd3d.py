@@ -102,25 +102,28 @@ class SVD3d(nn.Module):
     def __init__(self, in_channel,
                  num_eigenfunc, H, N_H,
                  lifting_dim,
-                 grid_range, grid_size, kernel_layers=4, out_dim=1, device='cuda'):
+                 grid_range, grid_size, kernel_layers=4, out_dim=1, num_vars=1, device='cuda'):
         super().__init__()
         self.device = device
         self.grid_range = grid_range  # assume cube domain [0, grid_range]^3
-
+        self.out_dim, self.num_vars = out_dim, num_vars
 
         self.n, self.m, self.p = (grid_size if isinstance(grid_size, tuple)
                                   else (grid_size,)*3)
         self.full_x_grid = torch.linspace(0, grid_range, self.n).to(device)
         self.full_y_grid = torch.linspace(0, grid_range, self.m).to(device)
         self.full_z_grid = torch.linspace(0, grid_range, self.p).to(device)
-
+        
         # Φ, Ψ generators
         self.mlp_phi = MLP3D(in_channel, lifting_dim,
                              num_eigenfunc, H, N_H)
         self.mlp_psi = MLP3D(in_channel, lifting_dim,
                              num_eigenfunc, H, N_H)
 
-        self.kernel  = KernelOperator3D(lifting_dim, num_eigenfunc)
+        # self.kernel  = KernelOperator3D(lifting_dim, num_eigenfunc)
+        self.layers = nn.ModuleList([
+            KernelOperator3D(lifting_dim, num_eigenfunc) for _ in range(kernel_layers)
+        ])
         self.kernel_layers = kernel_layers
 
         self.lift = nn.Linear(in_channel, lifting_dim)
@@ -141,11 +144,14 @@ class SVD3d(nn.Module):
         """
         a : (b, n, m, p, 1)  -- scalar input field
         """
-        grid = self.get_grid(a.shape, a.device) # (b,n,m,p,3)
+        if len(a.shape) == 6: # (b,n,m,p,t,v)
+            a = a.reshape(-1, a.shape[1], a.shape[2], a.shape[3], a.shape[4])  # (b*v,n,m,p,t)
+        grid = self.get_grid(a.shape, a.device) # (b*v, n,m,p,t + 3)
         z    = torch.cat((a, grid), dim=-1)                  # (B,n,m,p,in_ch)
-        z = torch.cat((a, grid), dim=-1)  # (b, n, m, p, in_channel)
+        z = torch.cat((a, grid), dim=-1)  # (b*v, n, m, p, in_channel)
 
-        v = self.lift(z).permute(0, 4, 1, 2, 3) # (b,d,n,m,p)
+        v = self.lift(z)
+        v = v.permute(0, 4, 1, 2, 3) # (b,d,n,m,p)
 
         phi_t, _, _ = self.mlp_phi(z) # (b,d,l,n,m,p)
         psi, _, _ = self.mlp_psi(z) # (b,d,l,n,m,p)
@@ -156,13 +162,20 @@ class SVD3d(nn.Module):
 
         # iterate kernel layers
         phi = phi_t.permute(0, 2, 1, 3, 4, 5)   # (b,l,d,n,m,p)
-        for _ in range(self.kernel_layers):
-            v = self.kernel(v, phi, psi, self.full_x_grid,
+        # for _ in range(self.kernel_layers):
+        #     v = self.kernel(v, phi, psi, self.full_x_grid,
+        #                     self.full_y_grid, self.full_z_grid)
+            
+        
+        for layer in self.layers:   
+            v = layer(v, phi, psi, self.full_x_grid,
                             self.full_y_grid, self.full_z_grid)
 
         # project back to scalar
         v = v.permute(0, 2, 3, 4, 1) # (b,n,m,p,d)
         v = F.softplus(self.fc1(v))
-        out = self.fc2(v)             # (b,n,m,p,1)
+        out = self.fc2(v)             # (b*v,n,m,p,t)
+        if self.num_vars > 1:
+            out = out.reshape(-1, *out.shape[1:-1], self.out_dim, self.num_vars)  # (b,n,m,p,t,v)
         return out, gram_phi, gram_psi
     

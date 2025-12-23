@@ -28,7 +28,7 @@ sys.path.append("/u/noamkoren/SVDNO/")
 from read_data import read_single_data
 from train_model import build_and_train_model
 from utils import log_mem
-from stu1d import STU1d
+from stu1d_mlp import STU1d
 
 
 # =========================================================
@@ -265,47 +265,81 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/ch_16_stu.txt python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/ch_16_stu.txt python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py
 
 
+  
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ch_20_128_mlp.txt \
+  -o /u/noamkoren/SVDNO/ch_20_64_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py\
   --num_eigenfunc 20 \
-  --lifting_dim 128
-  
+  --lifting_dim 64 \
+  --random_seed 0
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ch_20_64_mlp.txt \
+  -o /u/noamkoren/SVDNO/ch_20_64_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py\
   --num_eigenfunc 20 \
-  --lifting_dim 64
+  --lifting_dim 64 \
+  --random_seed 1
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ch_20_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/ch_20_64_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py\
   --num_eigenfunc 20 \
-  --lifting_dim 32
+  --lifting_dim 64 \
+  --random_seed 2
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ch_16_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/ch_20_64_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py\
-  --num_eigenfunc 16 \
-  --lifting_dim 32
-  
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 3
+
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ch_16_64_mlp.txt \
+  -o /u/noamkoren/SVDNO/ch_20_64_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py\
-  --num_eigenfunc 16 \
-  --lifting_dim 64
-  
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 4
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ch_16_128_mlp.txt \
+  -o /u/noamkoren/SVDNO/ch_20_64_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py\
-  --num_eigenfunc 16 \
-  --lifting_dim 128
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 5
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ch_20_64_mlp_r.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 6
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ch_20_64_mlp_r.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 7
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ch_20_64_mlp_r.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 8
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ch_20_64_mlp_r.txt \
+  python -u /u/noamkoren/SVDNO/cahn_hilliard/stu_ch_mlp.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 9
+
   
 
 

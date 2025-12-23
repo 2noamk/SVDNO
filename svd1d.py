@@ -368,7 +368,12 @@ class SVD1d(nn.Module):
         self.mlp_phi = mlp_type(in_channel, lifting_dim, num_eigenfunc, H, N_H)
         self.mlp_psi = mlp_type(in_channel, lifting_dim, num_eigenfunc, H, N_H)
 
-        self.kernel  = KernelOperator1D(lifting_dim, num_eigenfunc)
+        self.kernel  = KernelOperator1D(lifting_dim, num_eigenfunc)  
+        
+        self.layers = nn.ModuleList([
+            KernelOperator1D(lifting_dim, num_eigenfunc) for _ in range(kernel_layers)
+        ])
+
         self.kernel_layers = kernel_layers
         
         self.lift  = nn.Linear(2, lifting_dim) # input channel is 2: (x, a(x))
@@ -408,13 +413,11 @@ class SVD1d(nn.Module):
         
         gramm_psi = compute_gram_matrix_1d(psi, self.full_x_grid)
         # gramm_psi = (batch_size = b, num_eigenfunc = l, num_eigenfunc = l)
-        
-
-        for _ in range(self.kernel_layers):
-            v = self.kernel(v, phi, psi, domain)
+        for layer in self.layers:   
+            v = layer(v, phi, psi, domain) # v = (batch_size = b, lifting_dim = d, grid_size = n)
 
         # permute for final projections
-        v = v.permute(0,2,1)
+        v = v.permute(0,2,1) # (b, n, d)
         # final projecting function
         v = self.fc1(v)
         v = F.softplus(v)

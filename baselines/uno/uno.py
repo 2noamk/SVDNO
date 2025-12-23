@@ -587,4 +587,275 @@ class UNO2d(nn.Module):
         
         return x_out.unsqueeze(-2)
 
- 
+class SpectralConv3d_Uno(nn.Module):
+    def __init__(self, in_codim, out_codim, dim1, dim2, dim3, modes1 = None, modes2 = None, modes3 = None):
+        super(SpectralConv3d_Uno, self).__init__()
+
+        in_codim = int(in_codim)
+        out_codim = int(out_codim)
+        self.in_channels = in_codim
+        self.out_channels = out_codim
+        self.dim1 = dim1
+        self.dim2 = dim2
+        self.dim3 = dim3
+        
+        if modes1 is not None:
+            self.modes1 = modes1
+            self.modes2 = modes2
+            self.modes3 = modes3
+        else:
+            self.modes1 = dim1//2
+            self.modes2 = dim2//2
+            self.modes3 = dim3//2
+            
+        self.scale = (1 / (in_codim * self.modes1 * self.modes2 * self.modes3))
+        # Note: Using the scale from FNO papers, often simplified
+        
+        self.weights1 = nn.Parameter(self.scale * torch.randn(in_codim, out_codim, self.modes1, self.modes2, self.modes3, dtype=torch.cfloat))
+        self.weights2 = nn.Parameter(self.scale * torch.randn(in_codim, out_codim, self.modes1, self.modes2, self.modes3, dtype=torch.cfloat))
+        self.weights3 = nn.Parameter(self.scale * torch.randn(in_codim, out_codim, self.modes1, self.modes2, self.modes3, dtype=torch.cfloat))
+        self.weights4 = nn.Parameter(self.scale * torch.randn(in_codim, out_codim, self.modes1, self.modes2, self.modes3, dtype=torch.cfloat))
+
+    # Complex multiplication
+    def compl_mul3d(self, input, weights):
+        # (batch, in_channel, x, y, z), (in_channel, out_channel, x, y, z) -> (batch, out_channel, x, y, z)
+        return torch.einsum("bixyz,ioxyz->boxyz", input, weights)
+
+    def forward(self, x, dim1 = None, dim2 = None, dim3 = None):
+        """
+        input shape = (batch, in_codim, input_dim1, input_dim2, input_dim3)
+        output shape = (batch, out_codim, dim1, dim2, dim3)
+        """
+        if dim1 is not None:
+            self.dim1, self.dim2, self.dim3 = dim1, dim2, dim3
+        batchsize = x.shape[0]
+
+        # Compute Fourier coefficients
+        x_ft = torch.fft.rfftn(x, dim=[2, 3, 4], norm='forward') 
+        # rfftn on the last three dimensions (D1, D2, D3)
+
+        # Output tensor in Fourier space
+        out_ft = torch.zeros(batchsize, self.out_channels, self.dim1, self.dim2, self.dim3//2 + 1, dtype=torch.cfloat, device=x.device)
+
+        # Multiply relevant Fourier modes (4 corners in the Fourier domain for 3D RFFT)
+        
+        # Corner 1: [modes1, modes2, modes3]
+        out_ft[:, :, :self.modes1, :self.modes2, :self.modes3] = \
+            self.compl_mul3d(x_ft[:, :, :self.modes1, :self.modes2, :self.modes3], self.weights1)
+
+        # Corner 2: [-modes1:, modes2, modes3] (Symmetry in D1)
+        out_ft[:, :, -self.modes1:, :self.modes2, :self.modes3] = \
+            self.compl_mul3d(x_ft[:, :, -self.modes1:, :self.modes2, :self.modes3], self.weights2)
+
+        # Corner 3: [modes1, -modes2:, modes3] (Symmetry in D2 - usually handled by rfftn, but explicit weights often used)
+        # Note: For 3D RFFT, weights are usually applied to the positive frequency components and the mirrored ones.
+        # Since rfftn handles the last dimension (D3) as a real-to-complex transform, we only need to care about the D1 and D2 positive/negative indexing for complex/real weights.
+        # Following common FNO 3D implementation structure:
+        out_ft[:, :, :self.modes1, -self.modes2:, :self.modes3] = \
+            self.compl_mul3d(x_ft[:, :, :self.modes1, -self.modes2:, :self.modes3], self.weights3)
+
+        # Corner 4: [-modes1:, -modes2:, modes3] 
+        out_ft[:, :, -self.modes1:, -self.modes2:, :self.modes3] = \
+            self.compl_mul3d(x_ft[:, :, -self.modes1:, -self.modes2:, :self.modes3], self.weights4)
+        
+        # Return to physical space
+        x = torch.fft.irfftn(out_ft, s=(self.dim1, self.dim2, self.dim3), dim=[2, 3, 4], norm='forward')
+        return x
+    
+class pointwise_op_3D(nn.Module):
+    def __init__(self, in_codim, out_codim, dim1, dim2, dim3):
+        super(pointwise_op_3D, self).__init__()
+        self.conv = nn.Conv3d(int(in_codim), int(out_codim), 1) # 1x1x1 convolution
+        self.dim1 = int(dim1)
+        self.dim2 = int(dim2)
+        self.dim3 = int(dim3)
+
+    def forward(self, x, dim1 = None, dim2 = None, dim3 = None):
+        """
+        input shape = (batch, in_codim, input_dim1, input_dim2, input_dim3)
+        output shape = (batch, out_codim, dim1, dim2, dim3)
+        """
+        if dim1 is None:
+            dim1, dim2, dim3 = self.dim1, self.dim2, self.dim3
+            
+        x_out = self.conv(x)
+
+        # Interpolation to target size
+        x_out = torch.nn.functional.interpolate(x_out, size = (dim1, dim2, dim3), mode = 'trilinear', align_corners=True)
+        return x_out
+
+class OperatorBlock_3D(nn.Module):
+    def __init__(self, in_codim, out_codim, dim1, dim2, dim3, modes1, modes2, modes3, Normalize = False, Non_Lin = True):
+        super(OperatorBlock_3D, self).__init__()
+        
+        # 1. Fourier Convolution (Spectral Operator)
+        self.conv = SpectralConv3d_Uno(in_codim, out_codim, dim1, dim2, dim3, modes1, modes2, modes3)
+        
+        # 2. Pointwise Convolution (Linear Operator)
+        self.w = pointwise_op_3D(in_codim, out_codim, dim1, dim2, dim3)
+        
+        self.normalize = Normalize
+        self.non_lin = Non_Lin
+        
+        # Optional: SVD Kernel Components (Commented out, as in your 1D example)
+        # self.lifting_dim = 128
+        # self.num_eigenfunc = 8
+        # self.H = 64
+        # self.N_H = 4
+        # self.psi = MLP1D(in_channel=in_codim, lifting_dim=self.lifting_dim, num_eigenfunc=self.num_eigenfunc, H=self.H, N_H=self.N_H) 
+        # self.phi = MLP1D(in_channel=in_codim, lifting_dim=self.lifting_dim, num_eigenfunc=self.num_eigenfunc, H=self.H, N_H=self.N_H) 
+        # self.svd = KernelOperator1D(lifting_dim=self.lifting_dim, num_eigenfunc=self.num_eigenfunc)
+        # self.kernel_to_out = nn.Conv3d(self.lifting_dim, out_codim, 1)
+
+        if Normalize:
+            # Use BatchNorm3d or InstanceNorm3d, InstanceNorm3d is often preferred for UNO/FNO
+            self.normalize_layer = torch.nn.InstanceNorm3d(int(out_codim), affine=True) 
+
+    def forward(self, x, dim1 = None, dim2 = None, dim3 = None):
+        """
+        input shape = (batch, in_codim, input_dim1, input_dim2, input_dim3)
+        output shape = (batch, out_codim, dim1, dim2, dim3)
+        """
+        x1_out = self.conv(x, dim1, dim2, dim3)
+        x2_out = self.w(x, dim1, dim2, dim3)
+        
+        # x3_out (SVD Kernel) is omitted here, but would be added similarly to your 1D block:
+        # x_out = x1_out + x2_out + x3_out
+        
+        x_out = x1_out + x2_out
+        
+        if self.normalize:
+            x_out = self.normalize_layer(x_out)
+        if self.non_lin:
+            x_out = F.gelu(x_out)
+        return x_out
+    
+class UNO3d(nn.Module):
+    def __init__(self, in_channels, out_dim, width=32, pad=6, factor=1, initial_step=10, dims=(64, 64, 64)):
+        super(UNO3d, self).__init__()
+
+        self.in_width = in_channels
+        self.out_dim = out_dim
+        self.width = width
+        self.padding = pad # pad the domain if input is non-periodic
+        self.D1, self.D2, self.D3 = dims # Default spatial dimensions
+        
+        # Lift input features 
+        self.fc_n1 = nn.Linear(initial_step * in_channels, self.width // 2) # +3 for grid (x, y, t)
+        self.fc0 = nn.Linear(self.width // 2, self.width)
+
+        # --- Encoder (Downsampling) ---
+        # Level 0 (Initial)
+        dim0 = self.width
+        self.conv0 = OperatorBlock_3D(
+            dim0, 2 * factor * dim0, 
+            self.D1 // 2, self.D2 // 2, self.D3 // 2, 
+            modes1=16, modes2=16, modes3=9
+        )
+
+        # Level 1
+        dim1 = 2 * factor * dim0
+        self.conv1 = OperatorBlock_3D(
+            dim1, 4 * factor * dim0, 
+            self.D1 // 4, self.D2 // 4, self.D3 // 4, 
+            modes1=8, modes2=8, modes3=4, Normalize=True
+        )
+
+        # Level 2 (Bottleneck)
+        dim2 = 4 * factor * dim0
+        self.conv2 = OperatorBlock_3D(
+            dim2, 4 * factor * dim0, 
+            self.D1 // 4, self.D2 // 4, self.D3 // 4, 
+            modes1=8, modes2=8, modes3=4
+        )
+
+        # --- Decoder (Upsampling) ---
+        # Level 1
+        self.conv4 = OperatorBlock_3D(
+            dim2, 2 * factor * dim0, 
+            self.D1 // 2, self.D2 // 2, self.D3 // 2, 
+            modes1=8, modes2=8, modes3=4, Normalize=True
+        )
+
+        # Level 0 (Final)
+        # Input: 2 * (2 * factor * dim0) for skip connection + upsampling output
+        self.conv5 = OperatorBlock_3D(
+            4 * factor * dim0, dim0, 
+            self.D1, self.D2, self.D3, 
+            modes1=16, modes2=16, modes3=9, Non_Lin=False
+        ) 
+
+        # Project features back to output dimension
+        self.fc1 = nn.Linear(2 * self.width, 1 * self.width) # 2 * self.width because of final skip connection
+        self.fc2 = nn.Linear(1 * self.width, out_dim * in_channels) # out_dim * num_vars (in_channels)
+
+    def get_grid(self, shape, device):
+        # The grid of the solution - needs to be adapted for 3D domain (x, y, z/t)
+        batchsize, size_x, size_y, size_z = shape[0], shape[1], shape[2], shape[3]
+        gridx = torch.linspace(0, 1, size_x, dtype=torch.float)
+        gridy = torch.linspace(0, 1, size_y, dtype=torch.float)
+        gridz = torch.linspace(0, 1, size_z, dtype=torch.float)
+
+        grid = torch.stack(torch.meshgrid(gridx, gridy, gridz, indexing='ij'), dim=-1) # (D1, D2, D3, 3)
+        grid = grid.reshape(1, size_x, size_y, size_z, 3).repeat([batchsize, 1, 1, 1, 1])
+        return grid.to(device)
+
+
+    def forward(self, x, grid):
+        # x dim = [b, x1, x2, x3, t*v] (assuming a spacetime problem)
+        b, x1, x2, x3, t, v = x.shape
+        x = x.reshape(b, x1, x2, x3, t * v)
+        # 1. Reshape and Lift Input: [b, x1, x2, x3, C] -> [b, x1, x2, x3, lifted_C]
+        # x = torch.cat((x, grid), dim=-1) # Append spatial coordinates
+        
+        # Linear lifting
+        x_fc_1 = self.fc_n1(x)
+        x_fc_1 = F.gelu(x_fc_1)
+        x_fc0 = self.fc0(x_fc_1)
+        x_fc0 = F.gelu(x_fc0)
+        
+        # Permute to (batch, channels, D1, D2, D3) for Conv3D and SpectralConv3D
+        x_fc0 = x_fc0.permute(0, 4, 1, 2, 3) 
+        
+        # Padding
+        x_fc0_padded = F.pad(x_fc0, [0, self.padding, 0, self.padding, 0, self.padding])
+        D1, D2, D3 = x_fc0_padded.shape[-3:] # New dimensions
+
+        # --- Encoder (Down) ---
+        x_c0 = self.conv0(x_fc0_padded, D1 // 2, D2 // 2, D3 // 2) # Skip 1
+        x_c1 = self.conv1(x_c0, D1 // 4, D2 // 4, D3 // 4)
+        
+        # --- Bottleneck ---
+        x_c2 = self.conv2(x_c1, D1 // 4, D2 // 4, D3 // 4)
+        
+        # --- Decoder (Up) ---
+        x_c4 = self.conv4(x_c2, D1 // 2, D2 // 2, D3 // 2)
+        x_c4 = torch.cat([x_c4, x_c0], dim=1) # Skip connection 1
+
+        x_c5 = self.conv5(x_c4, D1, D2, D3)
+        x_c5 = torch.cat([x_c5, x_fc0_padded], dim=1) # Skip connection 0
+
+        # Unpadding
+        if self.padding != 0:
+            x_c5 = x_c5[..., :-self.padding, :-self.padding, :-self.padding]
+
+        # Project output: (batch, channels, D1, D2, D3) -> (batch, D1, D2, D3, channels)
+        x_c5 = x_c5.permute(0, 2, 3, 4, 1)
+
+        # Final projection layers (MLP)
+        x_fc1 = self.fc1(x_c5)
+        x_fc1 = F.gelu(x_fc1)
+        x_out = self.fc2(x_fc1)
+
+        # Reshape to final output: [b, x1, x2, x3, out_dim, num_vars]
+        out_shape = x_out.shape
+        x_out = x_out.reshape(
+            out_shape[0], out_shape[1], out_shape[2], out_shape[3], 
+            self.out_dim, self.in_width
+        ) 
+        
+        # Add a dummy dimension for consistency (like your FNO_maxwell output)
+        return x_out.unsqueeze(-2)
+    
+    
+    

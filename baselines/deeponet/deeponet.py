@@ -216,6 +216,67 @@ class DeepONetCartesianProd(nn.Module):
         x += self.b
         return x
 
+class DeepONetCartesianProd3D(DeepONetCartesianProd):
+    def __init__(
+        self,
+        size,
+        in_channel_branch: int,
+        query_dim: int = 3,
+        out_channel: int = 1,   # out_dim
+        num_vars: int = 1,      # v
+        activation: str = "relu",
+        kernel_initializer: str = "Glorot normal",
+        base_model="MLP",
+    ):
+        self.out_dim = out_channel
+        self.v = num_vars
+        Ctot = self.out_dim * self.v           # total output channels
+        self.Ctot = Ctot                # keep meaning consistent
+
+        if isinstance(size, (tuple, list)):
+            n_points = int(np.prod(size))
+        else:
+            n_points = int(size) ** 3
+
+        branch_in = in_channel_branch * n_points
+
+        layer_sizes_branch = [branch_in] + [128]*4 + [128*Ctot]
+        layer_sizes_trunk  = [3*num_vars] + [128]*5 + [128*Ctot]
+
+        super().__init__(layer_sizes_branch, layer_sizes_trunk,
+                         activation, kernel_initializer, base_model)
+
+        self.query_dim = query_dim
+        self.b = nn.Parameter(torch.zeros(Ctot, dtype=torch.float32))  # <-- Ctot, not out_dim
+
+    def forward(self, x_func, x_loc):
+        B, x1, x2, x3, t, v_in = x_func.shape
+        x_func = x_func.reshape(B, -1)
+
+        if x_loc.dim() >= 1 and x_loc.shape[0] == B:
+            x_loc = x_loc[0]
+
+        x_loc = x_loc.reshape(x1*x2*x3, -1)
+        N = x_loc.shape[0]
+        assert N == x1*x2*x3, f"N={N} but x1*x2*x3={x1*x2*x3}"
+        
+        # print("x_func", x_func.shape)
+        # print("x_loc", x_loc.shape)
+
+        x_func = self.branch(x_func)                       # (B, 128*Ctot)
+        x_loc  = self.activation_trunk(self.trunk(x_loc))  # (N, 128*Ctot)
+        # print(x_func.shape)
+
+        x_func = x_func.reshape(B, self.Ctot, -1)   # (B, Ctot, 128)
+        x_loc  = x_loc.reshape(N, self.Ctot, -1)    # (N, Ctot, 128)
+
+        out = torch.einsum("bci,nci->bnc", x_func, x_loc)
+        out = out + self.b.view(1, 1, self.Ctot)
+
+        out = out.view(B, x1, x2, x3, self.Ctot)    # (B,X,Y,Z,Ctot)
+        out = out.view(B, x1, x2, x3, self.out_dim, self.v)
+        return out
+
 class DeepONetCartesianProd2D(DeepONetCartesianProd): 
     #   For multiple outputs, we choose the second approach mentioned in "https://arxiv.org/abs/2111.05512", i.e. split 
     # the output of both the branch and the trunk into n groups, and the k-th groups outputs the k-th solution.
@@ -231,8 +292,8 @@ class DeepONetCartesianProd2D(DeepONetCartesianProd):
         layer_sizes_trunk= [query_dim]+[128]*4+[128*out_channel]
         super().__init__(layer_sizes_branch,layer_sizes_trunk,activation,kernel_initializer,base_model)
         self.out_channel = out_channel
-        self.query_dim=query_dim
         self.b = torch.nn.parameter.Parameter(torch.zeros(out_channel,dtype=torch.float32))
+        self.query_dim=query_dim
 
     def forward(self, x_func, x_loc):
         # x_func = inputs[0]

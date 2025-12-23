@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import torch.nn.functional as F
 import matplotlib.pyplot as plt
+from svd3d import SVD3d, MLP3D
 
 
 from timeit import default_timer
@@ -147,12 +148,13 @@ def train_and_test(model, train_loader, test_loader,
                 orn_loss = False
                 out = model_output
             
-            if out_dim and num_vars == 0:
+            # print(f"num_vars {num_vars}, out_dim {out_dim}, grid_size {grid_size}")
+            if out_dim and (num_vars == 0):
                 if isinstance(grid_size, int):
                     out = out.reshape(batch_size, grid_size, out_dim)
                 else:
                     out = out.reshape(batch_size, *grid_size, out_dim)
-            if out_dim and num_vars:
+            elif out_dim and num_vars:
                 if isinstance(grid_size, int):
                     out = out.reshape(batch_size, grid_size, out_dim, num_vars)
                 else:
@@ -223,12 +225,12 @@ def train_and_test(model, train_loader, test_loader,
                     orn_loss = False
                     out = model_output
                 
-                if out_dim and num_vars == 0:
+                if out_dim and (num_vars == 0):
                     if isinstance(grid_size, int):
                         out = out.reshape(batch_size, grid_size, out_dim)
                     else:
                         out = out.reshape(batch_size, *grid_size, out_dim)
-                if out_dim and num_vars:
+                elif out_dim and num_vars:
                     if isinstance(grid_size, int):
                         out = out.reshape(batch_size, grid_size, out_dim, num_vars)
                     else:
@@ -335,21 +337,37 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
                 learning_rate, step_size, gamma, grid_size, in_channel, grid_range, mlp_type, kernel_layers=4, in_dim=1, out_dim=0, num_vars=0, device='cuda',
                 loss_type='l2', y_normalizer=None, random_seed=0, plot=True, mno=False, no_orth=False, model_name='svd'):
     # if not no_random_seedturn
-    
-    model = model_class(
-        in_channel=in_channel,
-        num_eigenfunc=num_eigenfunc, 
-        H=H, 
-        N_H=N_H, 
-        lifting_dim=lifting_dim,
-        grid_range=grid_range,
-        grid_size=grid_size,
-        out_dim=out_dim,
-        mlp_type=mlp_type,
-        kernel_layers=kernel_layers,
-        device=device
-        ).to(device)
-    
+
+    if model_class == SVD3d:
+        model = model_class(
+            in_channel=in_channel,
+            num_eigenfunc=num_eigenfunc, 
+            H=H, 
+            N_H=N_H, 
+            lifting_dim=lifting_dim,
+            grid_range=grid_range,
+            grid_size=grid_size,
+            out_dim=out_dim,
+            # mlp_type=mlp_type,
+            kernel_layers=kernel_layers,
+            device=device,
+            num_vars=num_vars
+            ).to(device)
+    else:
+        model = model_class(
+            in_channel=in_channel,
+            num_eigenfunc=num_eigenfunc, 
+            H=H, 
+            N_H=N_H, 
+            lifting_dim=lifting_dim,
+            grid_range=grid_range,
+            grid_size=grid_size,
+            out_dim=out_dim,
+            mlp_type=mlp_type,
+            kernel_layers=kernel_layers,
+            device=device
+            ).to(device)
+        
     # Count model parameters
     num_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"\n==== Model Parameter Count ====")

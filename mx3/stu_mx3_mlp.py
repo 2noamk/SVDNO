@@ -271,95 +271,83 @@ if __name__ == "__main__":
 
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 100G -n 32  -o /u/noamkoren/SVDNO/mx3_stu.txt python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py
-
-bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
-  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
-  --lifting_dim 32 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_16_mlp.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
-  --lifting_dim 16 
-  
-bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
-  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 0
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 1
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 2
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 3
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 4
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 5
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 6
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 7
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 8
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_16_32_mlp.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 9
   

@@ -205,6 +205,126 @@ def CFD_2d_loss(pred, a, u, dx, dt):
     return ic_loss, f_loss
  
 
+def maxwell_3d_loss(
+    pred, a, u, dx, dt,
+    eps=10.0, mu=1.0, c=1.0,
+    init_steps=2,
+    lambda_curl=1.0,
+    lambda_div=1.0,
+):
+    """
+    pred, u: [B, X, Y, Z, T, 6] with channels:
+      0 Ex, 1 Ey, 2 Ez, 3 Hx, 4 Hy, 5 Hz
+    dx: spatial step (assumed same for x,y,z)
+    dt: time step
+    """
+
+    loss_fn = nn.MSELoss(reduction="mean")
+
+    # --- Initial condition loss (use first init_steps timesteps) ---
+    # If your "given input" is 2 steps and "pred" includes the whole trajectory,
+    # this enforces those first 2 steps to match.
+    ic_loss = loss_fn(pred[..., :init_steps, :], u[..., :init_steps, :])
+
+    # Split channels: each is [B,X,Y,Z,T]
+    Ex = pred[..., 0]
+    Ey = pred[..., 1]
+    Ez = pred[..., 2]
+    Hx = pred[..., 3]
+    Hy = pred[..., 4]
+    Hz = pred[..., 5]
+
+    # --- Spatial central differences (return shape [B, X-2, Y-2, Z-2, T]) ---
+    def ddx(F):
+        return (F[:, 2:, 1:-1, 1:-1, :] - F[:, :-2, 1:-1, 1:-1, :]) / (2.0 * dx)
+
+    def ddy(F):
+        return (F[:, 1:-1, 2:, 1:-1, :] - F[:, 1:-1, :-2, 1:-1, :]) / (2.0 * dx)
+
+    def ddz(F):
+        return (F[:, 1:-1, 1:-1, 2:, :] - F[:, 1:-1, 1:-1, :-2, :]) / (2.0 * dx)
+
+    # --- Time central differences on spatial interior: [B, X-2, Y-2, Z-2, T-2] ---
+    def ddt(F):
+        Fi = F[:, 1:-1, 1:-1, 1:-1, :]  # [B, X-2, Y-2, Z-2, T]
+        return (Fi[..., 2:] - Fi[..., :-2]) / (2.0 * dt)
+
+    # Spatial derivs (keep full T), then slice time to 1:-1 to match ddt (T-2)
+    dEx_dx = ddx(Ex)[..., 1:-1]
+    dEx_dy = ddy(Ex)[..., 1:-1]
+    dEx_dz = ddz(Ex)[..., 1:-1]
+
+    dEy_dx = ddx(Ey)[..., 1:-1]
+    dEy_dy = ddy(Ey)[..., 1:-1]
+    dEy_dz = ddz(Ey)[..., 1:-1]
+
+    dEz_dx = ddx(Ez)[..., 1:-1]
+    dEz_dy = ddy(Ez)[..., 1:-1]
+    dEz_dz = ddz(Ez)[..., 1:-1]
+
+    dHx_dx = ddx(Hx)[..., 1:-1]
+    dHx_dy = ddy(Hx)[..., 1:-1]
+    dHx_dz = ddz(Hx)[..., 1:-1]
+
+    dHy_dx = ddx(Hy)[..., 1:-1]
+    dHy_dy = ddy(Hy)[..., 1:-1]
+    dHy_dz = ddz(Hy)[..., 1:-1]
+
+    dHz_dx = ddx(Hz)[..., 1:-1]
+    dHz_dy = ddy(Hz)[..., 1:-1]
+    dHz_dz = ddz(Hz)[..., 1:-1]
+
+    # Time derivs
+    dEx_dt = ddt(Ex)
+    dEy_dt = ddt(Ey)
+    dEz_dt = ddt(Ez)
+
+    dHx_dt = ddt(Hx)
+    dHy_dt = ddt(Hy)
+    dHz_dt = ddt(Hz)
+
+    # --- Curl(E) and Curl(H): [B, X-2, Y-2, Z-2, T-2] ---
+    curlE_x = dEz_dy - dEy_dz
+    curlE_y = dEx_dz - dEz_dx
+    curlE_z = dEy_dx - dEx_dy
+
+    curlH_x = dHz_dy - dHy_dz
+    curlH_y = dHx_dz - dHz_dx
+    curlH_z = dHy_dx - dHx_dy
+
+    # --- Maxwell residuals ---
+    # ∇×E + (mu/c) ∂H/∂t = 0
+    r1x = curlE_x + (mu / c) * dHx_dt
+    r1y = curlE_y + (mu / c) * dHy_dt
+    r1z = curlE_z + (mu / c) * dHz_dt
+
+    # ∇×H - (eps/c) ∂E/∂t = 0
+    r2x = curlH_x - (eps / c) * dEx_dt
+    r2y = curlH_y - (eps / c) * dEy_dt
+    r2z = curlH_z - (eps / c) * dEz_dt
+
+    curl_residual = (
+        loss_fn(r1x, torch.zeros_like(r1x)) +
+        loss_fn(r1y, torch.zeros_like(r1y)) +
+        loss_fn(r1z, torch.zeros_like(r1z)) +
+        loss_fn(r2x, torch.zeros_like(r2x)) +
+        loss_fn(r2y, torch.zeros_like(r2y)) +
+        loss_fn(r2z, torch.zeros_like(r2z))
+    )
+
+    # --- Divergence constraints ---
+    divE = dEx_dx + dEy_dy + dEz_dz
+    divH = dHx_dx + dHy_dy + dHz_dz
+
+    div_residual = (
+        loss_fn(divE, torch.zeros_like(divE)) +
+        loss_fn(divH, torch.zeros_like(divH))
+    )
+
+    f_loss = lambda_curl * curl_residual + lambda_div * div_residual
+    return ic_loss, f_loss
+
+
 def Allen_Cahn_loss(pred, a, u, dx, dt):
     c1=0.0001
     c2=5.0
@@ -322,6 +442,9 @@ def pde_loss(pred, a, u, scenario, reduced_resolution, reduced_resolution_t, gri
         return Allen_Cahn_2d_loss(pred, a, u, train_args["dx"],train_args["dt"])
     elif train_args["scenario"] == "2D_black-scholes":
         return Black_Scholes_loss(pred, a, u, train_args["dx"],train_args["dt"], grid)
+    elif train_args["scenario"] == "3D_Maxwell":
+        return maxwell_3d_loss(pred, a, u, train_args["dx"], train_args["dt"], eps=10.0, mu=1.0, c=1.0)
+
  
 # lossmap={
 #     '1D_Burgers':burger_1d_loss,

@@ -21,7 +21,7 @@ from pino_loss import pde_loss
 
 def train_and_test_grid(model, train_loader, test_loader, 
                    ntrain, ntest, epochs, batch_size, in_channels,
-                   learning_rate, step_size, gamma, grid_size, out_dim=0, add_grid=True,
+                   learning_rate, step_size, gamma, grid_size, out_dim=0, num_vars=0, add_grid=True,
                    loss_type='l2', pino=False, scenario="", reduced_resolution=1, reduced_resolution_t=4, device='cuda'):
     
 
@@ -68,7 +68,7 @@ def train_and_test_grid(model, train_loader, test_loader,
                     gridx = torch.tensor(np.linspace(0, 1, size_x), dtype=torch.float)
                     grid = gridx.reshape(1, size_x, 1).repeat([batchsize, 1, 1]).to(x.device)
                 
-                if in_channels >= 3:
+                if in_channels in [3, 4]:
                     batchsize, size_x, size_y = x.shape[0], x.shape[1], x.shape[2]
                 
                     gridx = torch.linspace(0, 3, size_x, dtype=torch.float32)
@@ -78,16 +78,51 @@ def train_and_test_grid(model, train_loader, test_loader,
                     gridy = gridy.reshape(1, 1, size_y, 1).repeat(batchsize, size_x, 1, 1)
 
                     grid = torch.cat((gridx, gridy), dim=-1).to(x.device)
+                    
+                
+                
+                if in_channels == 6:
+                    # x: [B, X, Y, Z, T_in, 6]
+                    # B, X, Y, Z, T_in, V = x.shape
+                    # device = x.device
+
+                    # gridx = torch.linspace(0, 1, X, device=device).view(1, X, 1, 1, 1).expand(B, X, Y, Z, 1)
+                    # gridy = torch.linspace(0, 1, Y, device=device).view(1, 1, Y, 1, 1).expand(B, X, Y, Z, 1)
+                    # gridz = torch.linspace(0, 1, Z, device=device).view(1, 1, 1, Z, 1).expand(B, X, Y, Z, 1)
+                    # grid  = torch.cat([gridx, gridy, gridz], dim=-1)  # [B, X, Y, Z, 3]
+
+
+
+                    batchsize, size_x, size_y, size_z, time, var_size = x.shape
+                
+                    gridx = torch.linspace(0, 1, size_x, dtype=torch.float32)
+                    gridx = gridx.reshape(1, size_x, 1, 1, 1, 1).repeat(batchsize, 1, size_y, size_z, 1, var_size)
+
+                    gridy = torch.linspace(0, 1, size_y, dtype=torch.float32)
+                    gridy = gridy.reshape(1, 1, size_y, 1, 1, 1).repeat(batchsize, size_x, 1, size_z, 1, var_size)
+                    
+                    gridz = torch.linspace(0, 1, size_z, dtype=torch.float32)
+                    gridz = gridz.reshape(1, 1, 1, size_z, 1, 1).repeat(batchsize, size_x, size_y, 1, 1, var_size)
+
+
+                    grid = torch.cat((gridx, gridy, gridz), dim=-2).to(x.device)
+                    
+                    # print(grid.shape)
 
                 out = model(x, grid)
             else:
                 out = model(x)
 
-            if out_dim:
+            if out_dim and num_vars == 0:
                 if isinstance(grid_size, int):
                     out = out.reshape(batch_size, grid_size, out_dim)
                 else:
                     out = out.reshape(batch_size, *grid_size, out_dim)
+            elif out_dim and num_vars:
+                    if isinstance(grid_size, int):
+                        out = out.reshape(batch_size, grid_size, out_dim, num_vars)
+                    else:
+                        out = out.reshape(batch_size, *grid_size, out_dim, num_vars)
             else:
                 if isinstance(grid_size, int):
                     out = out.reshape(batch_size, grid_size)
@@ -99,8 +134,8 @@ def train_and_test_grid(model, train_loader, test_loader,
               
 
             bs = out.shape[0]
-            mse = F.mse_loss(out.view(bs, -1), y.view(bs, -1))
-            l2 = myloss(out.view(bs, -1), y.view(bs, -1))
+            mse = F.mse_loss(out.reshape(bs, -1), y.reshape(bs, -1))
+            l2 = myloss(out.reshape(bs, -1), y.reshape(bs, -1))
 
             if pino:
                 ic_loss, f_loss = pde_loss(out, x, y, scenario, reduced_resolution, reduced_resolution_t, grid)
@@ -133,27 +168,48 @@ def train_and_test_grid(model, train_loader, test_loader,
                         gridx = torch.tensor(np.linspace(0, 1, size_x), dtype=torch.float)
                         grid = gridx.reshape(1, size_x, 1).repeat([batchsize, 1, 1]).to(x.device)
                     
-                    if in_channels >= 3:
+                    if in_channels in [3, 4]:
                         batchsize, size_x, size_y = x.shape[0], x.shape[1], x.shape[2]
                     
-                        gridx = torch.linspace(0, 3, size_x, dtype=torch.float32)
+                        gridx = torch.linspace(0, 1, size_x, dtype=torch.float32)
                         gridx = gridx.reshape(1, size_x, 1, 1).repeat(batchsize, 1, size_y, 1)
 
-                        gridy = torch.linspace(0, 3, size_y, dtype=torch.float32)
+                        gridy = torch.linspace(0, 1, size_y, dtype=torch.float32)
                         gridy = gridy.reshape(1, 1, size_y, 1).repeat(batchsize, size_x, 1, 1)
 
                         grid = torch.cat((gridx, gridy), dim=-1).to(x.device)
+                    if in_channels == 6:
+                        batchsize, size_x, size_y, size_z, time, var_size = x.shape
+                    
+                        gridx = torch.linspace(0, 1, size_x, dtype=torch.float32)
+                        gridx = gridx.reshape(1, size_x, 1, 1, 1, 1).repeat(batchsize, 1, size_y, size_z, 1, var_size)
+
+                        gridy = torch.linspace(0, 1, size_y, dtype=torch.float32)
+                        gridy = gridy.reshape(1, 1, size_y, 1, 1, 1).repeat(batchsize, size_x, 1, size_z, 1, var_size)
+                        
+                        gridz = torch.linspace(0, 1, size_z, dtype=torch.float32)
+                        gridz = gridz.reshape(1, 1, 1, size_z, 1, 1).repeat(batchsize, size_x, size_y, 1, 1, var_size)
+
+
+                        grid = torch.cat((gridx, gridy, gridz), dim=-2).to(x.device)
+
 
                     out = model(x, grid)
                 else:
                     out = model(x)
 
            
-                if out_dim:
+                if out_dim and num_vars == 0:
                     if isinstance(grid_size, int):
                         out = out.reshape(batch_size, grid_size, out_dim)
                     else:
                         out = out.reshape(batch_size, *grid_size, out_dim)
+                elif out_dim and num_vars:
+                    if isinstance(grid_size, int):
+                        out = out.reshape(batch_size, grid_size, out_dim, num_vars)
+                    else:
+                        out = out.reshape(batch_size, *grid_size, out_dim, num_vars)
+                
                 else:
                     if isinstance(grid_size, int):
                         out = out.reshape(batch_size, grid_size)
@@ -163,11 +219,11 @@ def train_and_test_grid(model, train_loader, test_loader,
                     out = out.squeeze(-1)    
                 
                 bs = out.shape[0]
-                tl2 = myloss(out.view(bs, -1), y.view(bs, -1)).item()
+                tl2 = myloss(out.reshape(bs, -1), y.reshape(bs, -1)).item()
                 test_l2 += tl2
                 
                 
-                lm = MaxError(out.view(bs, -1), y.view(bs, -1)).item()
+                lm = MaxError(out.reshape(bs, -1), y.reshape(bs, -1)).item()
                 test_lm += lm
                 
         train_mse /= len(train_loader)

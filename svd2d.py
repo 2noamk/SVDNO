@@ -164,7 +164,10 @@ class SVD2d(nn.Module):
         self.mlp_phi = mlp_type(in_channel, lifting_dim, num_eigenfunc, H, N_H)
         self.mlp_psi = mlp_type(in_channel, lifting_dim, num_eigenfunc, H, N_H)
 
-        self.kernel = KernelOperator2D(lifting_dim, num_eigenfunc)
+        
+        self.layers = nn.ModuleList([
+            KernelOperator2D(lifting_dim, num_eigenfunc) for _ in range(kernel_layers)
+        ])
         self.kernel_layers = kernel_layers
         
         self.lift = nn.Linear(in_channel, lifting_dim)
@@ -189,8 +192,8 @@ class SVD2d(nn.Module):
         gramm_psi = compute_gram_matrix_2d(psi, self.full_x_grid, self.full_y_grid)
 
         # Repeated kernel operator layers
-        for _ in range(self.kernel_layers):
-            v = self.kernel(v, phi, psi, self.full_x_grid, self.full_y_grid)
+        for layer in self.layers:   
+            v = layer(v, phi, psi, self.full_x_grid, self.full_y_grid)
 
         # Final projection
         v = v.permute(0, 2, 3, 1)  # (b, n, m, d)

@@ -200,11 +200,14 @@ class UNet2d(nn.Module):
 
 class UNet3d(nn.Module):
 
-    def __init__(self, in_channels=3, out_channels=1, init_features=32):
+    def __init__(self, in_channels=3, num_vars=1, out_dim=1, initial_step=2, init_features=32):
         super(UNet3d, self).__init__()
+        
+        self.num_vars = num_vars
+        self.out_dim = out_dim
 
         features = init_features
-        self.encoder1 = UNet3d._block(in_channels, features, name="enc1")
+        self.encoder1 = UNet3d._block(in_channels*initial_step, features, name="enc1")
         self.pool1 = nn.MaxPool3d(kernel_size=2, stride=2)
         self.encoder2 = UNet3d._block(features, features * 2, name="enc2")
         self.pool2 = nn.MaxPool3d(kernel_size=2, stride=2)
@@ -224,9 +227,12 @@ class UNet3d(nn.Module):
         self.upconv1 = nn.ConvTranspose3d(features * 2, features, kernel_size=2, stride=2)
         self.decoder1 = UNet3d._block(features * 2, features, name="dec1")
 
-        self.conv = nn.Conv3d(in_channels=features, out_channels=out_channels, kernel_size=1)
+        self.conv = nn.Conv3d(in_channels=features, out_channels=num_vars*out_dim, kernel_size=1)
 
     def forward(self, x):
+        # x dim = [b, x1, x2, x3, t*v]
+        b, x1, x2, x3, t, v = x.shape
+        x = x.reshape(b, t*v, x1, x2, x3)
         enc1 = self.encoder1(x)
         enc2 = self.encoder2(self.pool1(enc1))
         enc3 = self.encoder3(self.pool2(enc2))
@@ -246,7 +252,7 @@ class UNet3d(nn.Module):
         dec1 = self.upconv1(dec2)
         dec1 = torch.cat((dec1, enc1), dim=1)
         dec1 = self.decoder1(dec1)
-        return self.conv(dec1)
+        return self.conv(dec1).reshape(b, x1, x2, x3, self.out_dim, v)
 
     @staticmethod
     def _block(in_channels, features, name):

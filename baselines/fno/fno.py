@@ -364,7 +364,7 @@ class FNO3d(nn.Module):
         return x.unsqueeze(-2)
     
 class FNO_maxwell(nn.Module):
-    def __init__(self, num_channels, modes1=8, modes2=8, modes3=8, width=20, initial_step=10):
+    def __init__(self, num_channels, out_dim, modes1=8, modes2=8, modes3=8, width=20, initial_step=10):
         super(FNO_maxwell, self).__init__()
 
         """
@@ -379,7 +379,7 @@ class FNO_maxwell(nn.Module):
         output: the solution of the next 40 timesteps
         output shape: (batchsize, x=64, y=64, t=40, c=1)
         """
-
+        self.out_dim, self.num_channels = out_dim, num_channels
         self.modes1 = modes1
         self.modes2 = modes2
         self.modes3 = modes3
@@ -402,10 +402,11 @@ class FNO_maxwell(nn.Module):
         self.bn3 = torch.nn.BatchNorm3d(self.width)
 
         self.fc1 = nn.Linear(self.width, 128)
-        self.fc2 = nn.Linear(128, num_channels)
+        self.fc2 = nn.Linear(128, out_dim*num_channels)
 
     def forward(self, x, grid):
         # x dim = [b, x1, x2, x3, t*v]
+        x = x.reshape(x.shape[0], x.shape[1], x.shape[2], x.shape[3], -1)
         x = self.fc0(x)
         x = x.permute(0, 4, 1, 2, 3)
         
@@ -435,4 +436,6 @@ class FNO_maxwell(nn.Module):
         x = self.fc1(x)
         x = F.gelu(x)
         x = self.fc2(x)
+        
+        x = x.reshape(x.shape[0], x.shape[1], x.shape[2], x.shape[3], self.out_dim, self.num_channels)
         return x.unsqueeze(-2)

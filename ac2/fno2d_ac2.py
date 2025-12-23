@@ -25,7 +25,7 @@ import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument("--random_seed", type=int, default=0)
 args = parser.parse_args()
-random_seed = args.random_seed
+random_seed = args.random_seca
 print(random_seed)
 torch.manual_seed(random_seed)
 np.random.seed(random_seed)
