@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import math
 import os
 from pathlib import Path
@@ -14,18 +16,196 @@ from scipy.linalg import hilbert
 # 1) STU basis in frequency domain
 # =========================================================
 
+# @torch.no_grad()
+# def build_stu_basis_rfft(
+#     grid_size: int,
+#     k: int,
+#     basis: str = "random",
+#     cache_dir: str | Path = "./basis_cache",
+# ) -> torch.Tensor:
+#     """
+#     Build top-l basis functions in frequency domain.
+#     Options:
+#         - 'hilbert': Hilbert eigenvectors (original)
+#         - 'random' : random orthonormal basis via QR
+#     """
+#     L = int(grid_size)
+#     assert 1 <= k <= L
+#     basis = basis.lower()
+
+#     cache_dir = Path(cache_dir)
+#     cache_dir.mkdir(parents=True, exist_ok=True)
+#     cache_path = cache_dir / f"{basis}_rfft_L{L}.pt"
+
+#     # ---------------------------
+#     # 1. Load from cache if exists
+#     # ---------------------------
+#     if cache_path.exists():
+#         payload = torch.load(cache_path, map_location="cpu")
+#         V_f = payload["eigvecs_rfft"]
+#         return V_f[:k].to(torch.complex64)
+
+#     # ---------------------------
+#     # 2. Build basis
+#     # ---------------------------
+#     if basis == "hilbert":
+#         # Original behavior
+#         Z = torch.tensor(hilbert(L), dtype=torch.float64)
+#         w, V = torch.linalg.eigh(Z)
+#         V_t = V.T
+
+#     elif basis == "random":
+#         # Random Gaussian matrix → QR → orthonormal rows
+#         R = torch.randn(L, L, dtype=torch.float64)  # random matrix
+#         Q, _ = torch.linalg.qr(R)                    # Q is orthonormal
+#         V_t = Q                                      # same shape as before
+
+#     else:
+#         raise ValueError(f"Unknown basis type: {basis}")
+
+#     # ---------------------------
+#     # 3. Convert to frequency domain
+#     # ---------------------------
+#     V_f = torch.fft.rfft(V_t, n=L, dim=-1)  # (L, L//2+1)
+
+#     payload = {"eigvecs_rfft": V_f.cpu()}
+#     torch.save(payload, cache_path)
+
+#     # Return only top-k rows
+#     return V_f[:k].to(torch.complex64)
+
+
+# If you use SciPy's hilbert() today, keep that import as-is.
+# from scipy.linalg import hilbert
+
+
+def _is_power_of_two(n: int) -> bool:
+    return n > 0 and (n & (n - 1)) == 0
+
+
+def _orthonormalize_rows(V: torch.Tensor) -> torch.Tensor:
+    """
+    Given V shape (L, L), returns row-orthonormal matrix (L, L).
+    We do QR on V^T so columns become orthonormal, then transpose back.
+    """
+    Q, _ = torch.linalg.qr(V.T)   # Q: (L, L), columns orthonormal
+    return Q.T
+
+
+def _build_fourier_real_basis(L: int, dtype=torch.float64) -> torch.Tensor:
+    """
+    Real orthonormal Fourier basis on a length-L grid:
+      v0 = constant
+      then cos(2π m n/L), sin(2π m n/L) pairs
+      (and Nyquist cosine when L even)
+    Returns V shape (L, L) with orthonormal rows (up to numerical precision).
+    """
+    n = torch.arange(L, dtype=dtype)
+    V = torch.zeros((L, L), dtype=dtype)
+
+    # Row 0: constant
+    V[0, :] = 1.0 / math.sqrt(L)
+
+    r = 1  # next row index
+    max_m = L // 2
+
+    for m in range(1, max_m + 1):
+        # Nyquist frequency (only cosine) when L even and m == L/2
+        if (L % 2 == 0) and (m == L // 2):
+            V[r, :] = math.sqrt(2.0 / L) * torch.cos(2 * math.pi * m * n / L)
+            r += 1
+        else:
+            V[r, :] = math.sqrt(2.0 / L) * torch.cos(2 * math.pi * m * n / L)
+            r += 1
+            if r < L:
+                V[r, :] = math.sqrt(2.0 / L) * torch.sin(2 * math.pi * m * n / L)
+                r += 1
+        if r >= L:
+            break
+
+    # In rare cases due to loop structure, ensure we filled all rows
+    # (should already be exact for all L).
+    return V
+
+
+def _build_chebyshev_basis(L: int, dtype=torch.float64) -> torch.Tensor:
+    """
+    Chebyshev T_m basis sampled on x in [-1, 1].
+    We then QR-orthonormalize rows for stability.
+    """
+    # Chebyshev nodes often use cos(pi*(i+0.5)/L), but you likely want uniform grid points.
+    # We'll use uniform grid; then orthonormalize to avoid ill-conditioning.
+    x = torch.linspace(-1.0, 1.0, L, dtype=dtype)
+    theta = torch.acos(torch.clamp(x, -1.0, 1.0))  # acos needs clamp
+
+    V = torch.empty((L, L), dtype=dtype)
+    for m in range(L):
+        V[m, :] = torch.cos(m * theta)  # T_m(x)
+
+    V = _orthonormalize_rows(V)
+    return V
+
+
+def _build_haar_wavelet_basis(L: int, dtype=torch.float64) -> torch.Tensor:
+    """
+    Orthonormal Haar wavelet basis (rows) for length L.
+    Requires L to be a power of 2.
+
+    Constructs:
+      - one scaling function (constant)
+      - wavelets at scales 1,2,4,...,L/2 with appropriate normalization
+    """
+    if not _is_power_of_two(L):
+        raise ValueError(f"Haar wavelet basis requires grid_size power-of-2, got L={L}.")
+
+    V = torch.zeros((L, L), dtype=dtype)
+
+    # Scaling (constant) row
+    V[0, :] = 1.0 / math.sqrt(L)
+
+    r = 1
+    # scale s is the half-support length of the wavelet block
+    s = 1
+    while s < L and r < L:
+        block = 2 * s
+        # number of wavelets at this scale
+        num = L // block
+        # amplitude so each wavelet has L2 norm 1
+        amp = 1.0 / math.sqrt(block)
+
+        for j in range(num):
+            start = j * block
+            mid = start + s
+            end = start + block
+            V[r, start:mid] = amp
+            V[r, mid:end] = -amp
+            r += 1
+            if r >= L:
+                break
+        s *= 2
+
+    return V
+
+
 @torch.no_grad()
 def build_stu_basis_rfft(
     grid_size: int,
     k: int,
-    basis: str = "random",
+    basis: str = "wavelet",
     cache_dir: str | Path = "./basis_cache",
 ) -> torch.Tensor:
     """
-    Build top-l basis functions in frequency domain.
+    Build top-k basis functions in frequency domain (rFFT).
+
     Options:
-        - 'hilbert': Hilbert eigenvectors (original)
-        - 'random' : random orthonormal basis via QR
+        - 'hilbert'   : Hilbert eigenvectors (original)
+        - 'random'    : random orthonormal basis via QR
+        - 'fourier'   : real orthonormal Fourier basis (cos/sin)
+        - 'chebyshev' : Chebyshev T_m sampled on [-1,1], then QR-orthonormalized
+        - 'haar'      : Haar wavelet basis (requires grid_size power-of-2)
+
+    Returns:
+        V_f[:k] as complex64, shape (k, L//2+1)
     """
     L = int(grid_size)
     assert 1 <= k <= L
@@ -35,116 +215,102 @@ def build_stu_basis_rfft(
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache_path = cache_dir / f"{basis}_rfft_L{L}.pt"
 
-    # ---------------------------
-    # 1. Load from cache if exists
-    # ---------------------------
+    # 1) Load cache
     if cache_path.exists():
         payload = torch.load(cache_path, map_location="cpu")
         V_f = payload["eigvecs_rfft"]
         return V_f[:k].to(torch.complex64)
 
-    # ---------------------------
-    # 2. Build basis
-    # ---------------------------
+    # 2) Build basis in time domain, rows are basis vectors length L
     if basis == "hilbert":
-        # Original behavior
+        print("Using Hilbert basis for STU1D")
+        # Keep your current method; just note: you may want to sort eigenvectors by |eigenvalue| descending.
+        from scipy.linalg import hilbert
         Z = torch.tensor(hilbert(L), dtype=torch.float64)
-        w, V = torch.linalg.eigh(Z)
-        V_t = V.T
+        w, V = torch.linalg.eigh(Z)   # ascending eigenvalues
+        V_t = V.T                     # rows are eigenvectors
 
     elif basis == "random":
-        # Random Gaussian matrix → QR → orthonormal rows
-        R = torch.randn(L, L, dtype=torch.float64)  # random matrix
-        Q, _ = torch.linalg.qr(R)                    # Q is orthonormal
-        V_t = Q                                      # same shape as before
+        print("Using Random basis for STU1D")
+        R = torch.randn(L, L, dtype=torch.float64)
+        Q, _ = torch.linalg.qr(R)     # columns orthonormal
+        V_t = Q.T                     # make rows orthonormal
+
+    elif basis == "fourier":
+        print("Using Fourier basis for STU1D")
+        V_t = _build_fourier_real_basis(L, dtype=torch.float64)
+
+    elif basis == "chebyshev":
+        print("Using Chebyshev basis for STU1D")
+        V_t = _build_chebyshev_basis(L, dtype=torch.float64)
+
+    elif basis in ("wavelet", "haar"):
+        print("Using Haar wavelet basis for STU1D")
+        V_t = _build_haar_wavelet_basis(L, dtype=torch.float64)
 
     else:
         raise ValueError(f"Unknown basis type: {basis}")
 
-    # ---------------------------
-    # 3. Convert to frequency domain
-    # ---------------------------
-    V_f = torch.fft.rfft(V_t, n=L, dim=-1)  # (L, L//2+1)
+    # 3) Convert to frequency domain
+    V_f = torch.fft.rfft(V_t, n=L, dim=-1)  # (L, L//2+1), complex128
 
+    # Save cache
     payload = {"eigvecs_rfft": V_f.cpu()}
     torch.save(payload, cache_path)
 
-    # Return only top-k rows
     return V_f[:k].to(torch.complex64)
 
 # =========================================================
 # 2) Core STU spatial operator
 # =========================================================
-
 class STULayer(nn.Module):
-    """
-    Single STU layer on a 1D ring (circular conv via FFT).
-
-    Input / Output:
-      x: (batch_size, lifting_dim, T)
-    """
     def __init__(self, lifting_dim: int, grid_size: int, Phi_f: torch.Tensor):
         super().__init__()
-        assert Phi_f.ndim == 2
         num_hilbert_functions, grid_size_r = Phi_f.shape
 
-        self.lifting_dim = int(lifting_dim)
-        self.grid_size = int(grid_size)
-        self.num_hilbert_functions = int(num_hilbert_functions)
-        self.grid_size_r = int(grid_size_r)
+        self.lifting_dim = lifting_dim
+        self.grid_size = grid_size
+        self.num_hilbert_functions = num_hilbert_functions
+        self.grid_size_r = grid_size_r
 
-        # complex basis in frequency domain
         self.register_buffer("Phi_f", Phi_f.clone())
 
-        # Theta
-        self.Theta = nn.Parameter(torch.empty(self.num_hilbert_functions, self.lifting_dim, self.lifting_dim))
+        self.Theta = nn.Parameter(
+            torch.empty(num_hilbert_functions, lifting_dim, lifting_dim)
+        )
         nn.init.kaiming_uniform_(self.Theta, a=math.sqrt(5))
 
-        # gated linear unit on the aggregated signal
-        self.glu_val = nn.Conv1d(self.lifting_dim, self.lifting_dim, kernel_size=1)
-        self.glu_gate = nn.Conv1d(self.lifting_dim, self.lifting_dim, kernel_size=1)
+        self.norm = nn.LayerNorm(lifting_dim)
 
-        # simple per-position normalization
-        self.norm = nn.LayerNorm(self.lifting_dim)
+        # ---- Flash STU MLP block ----
+        hidden_dim = 2 * lifting_dim  # expansion ratio like Flash-STU
+        self.mlp_fc1 = nn.Conv1d(lifting_dim, hidden_dim, kernel_size=1)
+        self.mlp_fc2 = nn.Conv1d(hidden_dim, lifting_dim, kernel_size=1)
+        self.act = nn.GELU()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """
-        x: (batch_size, lifting_dim, grid_size)
-        """
         batch_size, lifting_dim, grid_size = x.shape
-        assert lifting_dim == self.lifting_dim and grid_size == self.grid_size
+        assert lifting_dim == self.lifting_dim
+        assert grid_size == self.grid_size
 
         if x.dtype != torch.float32:
             x = x.to(torch.float32)
 
-        # LayerNorm over channels, keep shape (batch_size, lifting_dim, grid_size)
         z = self.norm(x.transpose(1, 2)).transpose(1, 2)
 
-        # RFFT over time dimension
-        Xf = torch.fft.rfft(z, dim=-1)  # (batch_size, lifting_dim, grid_size_r)
+        Xf = torch.fft.rfft(z, dim=-1)
+        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)
+        U = torch.fft.irfft(Uf, n=self.grid_size, dim=-1)
 
-        # Project onto l = num_hilbert_functions modes with Phi_f:
-        #   Xf (batch_size, lifting_dim = d, 1, grid_size_r) * Phi_f^* (1, 1, num_hilbert_functions = l, grid_size_r)
-        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_r)
-
-        # Back to time domain (circular)
-        U = torch.fft.irfft(Uf, n=self.grid_size, dim=-1)  # (batch_size, lifting_dim, num_hilbert_functions, grid_size)
-
-        # b d l n , l h d -> b h l n
         U_mix = torch.einsum("bdln,lhd->bhln", U, self.Theta)
+        S = U_mix.sum(dim=2)  # (batch, lifting_dim, grid_size)
 
-        # Aggregate over modes
-        S = U_mix.sum(dim=2)  # (batch_size, lifting_dim, grid_size)
+        # ---- Flash-STU MLP ----
+        H = self.mlp_fc1(S)
+        H = self.act(H)
+        out = self.mlp_fc2(H)
 
-        # GLU
-        V = self.glu_val(S)
-        G = torch.sigmoid(self.glu_gate(S))
-        out = V * G
-        
-
-        # Residual
-        return x + out  # (batch_size, lifting_dim, grid_size)
-
+        return x + out
 
 # =========================================================
 # 3) Local lifting + grid addition
@@ -268,7 +434,7 @@ class StackedSTU1D(nn.Module):
         Phi = build_stu_basis_rfft(
             grid_size=self.grid_size,
             k=self.k_space,
-            basis="random",
+            # basis="random",
             cache_dir=basis_cache,
         )
         self.layers = nn.ModuleList([

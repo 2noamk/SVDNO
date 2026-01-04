@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import math
 import os
 from pathlib import Path
@@ -15,108 +17,207 @@ from scipy.linalg import hilbert
 #    (reuse the 1D Hilbert basis and build a separable 2D basis)
 # =========================================================
 
+def _is_power_of_two(n: int) -> bool:
+    return n > 0 and (n & (n - 1)) == 0
+
+
+def _orthonormalize_rows(V: torch.Tensor) -> torch.Tensor:
+    """
+    Given V shape (L, L), returns row-orthonormal matrix (L, L).
+    We do QR on V^T so columns become orthonormal, then transpose back.
+    """
+    Q, _ = torch.linalg.qr(V.T)   # Q: (L, L), columns orthonormal
+    return Q.T
+
+
+def _build_fourier_real_basis(L: int, dtype=torch.float64) -> torch.Tensor:
+    """
+    Real orthonormal Fourier basis on a length-L grid:
+      v0 = constant
+      then cos(2π m n/L), sin(2π m n/L) pairs
+      (and Nyquist cosine when L even)
+    Returns V shape (L, L) with orthonormal rows (up to numerical precision).
+    """
+    n = torch.arange(L, dtype=dtype)
+    V = torch.zeros((L, L), dtype=dtype)
+
+    # Row 0: constant
+    V[0, :] = 1.0 / math.sqrt(L)
+
+    r = 1  # next row index
+    max_m = L // 2
+
+    for m in range(1, max_m + 1):
+        # Nyquist frequency (only cosine) when L even and m == L/2
+        if (L % 2 == 0) and (m == L // 2):
+            V[r, :] = math.sqrt(2.0 / L) * torch.cos(2 * math.pi * m * n / L)
+            r += 1
+        else:
+            V[r, :] = math.sqrt(2.0 / L) * torch.cos(2 * math.pi * m * n / L)
+            r += 1
+            if r < L:
+                V[r, :] = math.sqrt(2.0 / L) * torch.sin(2 * math.pi * m * n / L)
+                r += 1
+        if r >= L:
+            break
+
+    # In rare cases due to loop structure, ensure we filled all rows
+    # (should already be exact for all L).
+    return V
+
+
+def _build_chebyshev_basis(L: int, dtype=torch.float64) -> torch.Tensor:
+    """
+    Chebyshev T_m basis sampled on x in [-1, 1].
+    We then QR-orthonormalize rows for stability.
+    """
+    # Chebyshev nodes often use cos(pi*(i+0.5)/L), but you likely want uniform grid points.
+    # We'll use uniform grid; then orthonormalize to avoid ill-conditioning.
+    x = torch.linspace(-1.0, 1.0, L, dtype=dtype)
+    theta = torch.acos(torch.clamp(x, -1.0, 1.0))  # acos needs clamp
+
+    V = torch.empty((L, L), dtype=dtype)
+    for m in range(L):
+        V[m, :] = torch.cos(m * theta)  # T_m(x)
+
+    V = _orthonormalize_rows(V)
+    return V
+
+
+def _build_haar_wavelet_basis(L: int, dtype=torch.float64) -> torch.Tensor:
+    """
+    Orthonormal Haar wavelet basis (rows) for length L.
+    Requires L to be a power of 2.
+
+    Constructs:
+      - one scaling function (constant)
+      - wavelets at scales 1,2,4,...,L/2 with appropriate normalization
+    """
+    if not _is_power_of_two(L):
+        raise ValueError(f"Haar wavelet basis requires grid_size power-of-2, got L={L}.")
+
+    V = torch.zeros((L, L), dtype=dtype)
+
+    # Scaling (constant) row
+    V[0, :] = 1.0 / math.sqrt(L)
+
+    r = 1
+    # scale s is the half-support length of the wavelet block
+    s = 1
+    while s < L and r < L:
+        block = 2 * s
+        # number of wavelets at this scale
+        num = L // block
+        # amplitude so each wavelet has L2 norm 1
+        amp = 1.0 / math.sqrt(block)
+
+        for j in range(num):
+            start = j * block
+            mid = start + s
+            end = start + block
+            V[r, start:mid] = amp
+            V[r, mid:end] = -amp
+            r += 1
+            if r >= L:
+                break
+        s *= 2
+
+    return V
+
+
 @torch.no_grad()
 def build_stu_basis_rfft_2d(
     grid_size_x: int,
     grid_size_y: int,
     num_eigenfunc: int,
-    basis: str = "random",              # "hilbert" or "random"
+    basis: str = "chebyshev",   # hilbert | random | fourier | chebyshev | haar
     cache_dir: str | Path = "./basis_cache",
 ) -> torch.Tensor:
     """
-    Build a separable 2D STU basis on a grid_size_x×grid_size_y grid in the frequency domain.
-
-    Options
-    -------
-    basis = "hilbert":
-        Use 1D Hilbert eigenvectors along x and y, sorted by descending eigenvalues.
-    basis = "random":
-        Use 1D random orthonormal bases along x and y via QR.
+    Build separable 2D STU basis in the frequency domain using top-k modes.
 
     Returns
     -------
-    Phi_f : (num_eigenfunc, grid_size_x, grid_size_y_r) complex64
-        2D RFFT of the selected eigenfunctions,
-        where grid_size_y_r = grid_size_y//2 + 1.
+    Phi_f : (k, grid_size_x, grid_size_y//2 + 1) complex64
     """
     grid_size_x = int(grid_size_x)
     grid_size_y = int(grid_size_y)
-    num_eigenfunc = int(num_eigenfunc)
-    assert grid_size_x > 0 and grid_size_y > 0
-    assert 1 <= num_eigenfunc <= min(grid_size_x, grid_size_y)
+    k = int(num_eigenfunc)
+    assert 1 <= k <= min(grid_size_x, grid_size_y)
 
     basis = basis.lower()
-
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_path = cache_dir / f"{basis}_rfft2d_x{grid_size_x}_y{grid_size_y}_l{num_eigenfunc}.pt"
+
+    cache_path = cache_dir / (
+        f"{basis}_rfft2d_x{grid_size_x}_y{grid_size_y}_k{k}.pt"
+    )
 
     # ---------------------------
-    # 1. Cache
+    # 1) Load cache
     # ---------------------------
     if cache_path.exists():
         payload = torch.load(cache_path, map_location="cpu")
-        Phi_f = payload["eigfuncs_rfft2d"]
-        return Phi_f.to(torch.complex64)
+        return payload["Phi_f"].to(torch.complex64)
 
     # ---------------------------
-    # 2. Build 1D bases on x and y
+    # 2) Build 1D bases (rows orthonormal)
     # ---------------------------
-    if basis == "hilbert":
-        # --- X axis ---
-        Zx = torch.tensor(hilbert(grid_size_x), dtype=torch.float64)
-        wx, Vx = torch.linalg.eigh(Zx)             # Vx: (grid_size_x, grid_size_x), columns = eigenvectors
-        idx_x = torch.argsort(wx, descending=True)[:num_eigenfunc]
-        Vx_top = Vx.T[idx_x]                       # (num_eigenfunc, grid_size_x)
+    def build_1d_basis(L: int) -> torch.Tensor:
+        if basis == "hilbert":
+            from scipy.linalg import hilbert
+            Z = torch.tensor(hilbert(L), dtype=torch.float64)
+            w, V = torch.linalg.eigh(Z)
+            idx = torch.argsort(w, descending=True)
+            return V.T[idx]  # rows
 
-        # --- Y axis ---
-        Zy = torch.tensor(hilbert(grid_size_y), dtype=torch.float64)
-        wy, Vy = torch.linalg.eigh(Zy)
-        idx_y = torch.argsort(wy, descending=True)[:num_eigenfunc]
-        Vy_top = Vy.T[idx_y]                       # (num_eigenfunc, grid_size_y)
+        elif basis == "random":
+            R = torch.randn(L, L, dtype=torch.float64)
+            Q, _ = torch.linalg.qr(R)
+            return Q.T
 
-    elif basis == "random":
-        # Reproducibility optional:
-        # torch.manual_seed(0)
+        elif basis == "fourier":
+            return _build_fourier_real_basis(L, dtype=torch.float64)
 
-        # --- X axis ---
-        Rx = torch.randn(grid_size_x, grid_size_x, dtype=torch.float64)  # random matrix
-        Qx, _ = torch.linalg.qr(Rx)                                      # Qx: (grid_size_x, grid_size_x), columns orthonormal
-        Vx_top = Qx.T[:num_eigenfunc]                                    # (num_eigenfunc, grid_size_x)
+        elif basis == "chebyshev":
+            return _build_chebyshev_basis(L, dtype=torch.float64)
 
-        # --- Y axis ---
-        Ry = torch.randn(grid_size_y, grid_size_y, dtype=torch.float64)
-        Qy, _ = torch.linalg.qr(Ry)
-        Vy_top = Qy.T[:num_eigenfunc]                                    # (num_eigenfunc, grid_size_y)
+        elif basis in ("wavelet", "haar"):
+            return _build_haar_wavelet_basis(L, dtype=torch.float64)
 
-    else:
-        raise ValueError(f"Unknown basis: {basis}")
+        else:
+            raise ValueError(f"Unknown basis: {basis}")
+
+    Vx = build_1d_basis(grid_size_x)[:k]   # (k, grid_size_x)
+    Vy = build_1d_basis(grid_size_y)[:k]   # (k, grid_size_y)
 
     # ---------------------------
-    # 3. Build 2D separable basis and rfft2
+    # 3) Build separable 2D modes + rFFT
     # ---------------------------
     grid_size_y_r = grid_size_y // 2 + 1
     Phi_f = torch.empty(
-        (num_eigenfunc, grid_size_x, grid_size_y_r), dtype=torch.complex64
+        (k, grid_size_x, grid_size_y_r), dtype=torch.complex64
     )
 
-    for i in range(num_eigenfunc):
-        phi_x = Vx_top[i]   # (grid_size_x,)
-        phi_y = Vy_top[i]   # (grid_size_y,)
-        phi_2d = torch.outer(phi_x, phi_y)  # (grid_size_x, grid_size_y)
-        phi_f_2d = torch.fft.rfft2(phi_2d, s=(grid_size_x, grid_size_y))  # (grid_size_x, grid_size_y_r)
-        Phi_f[i] = phi_f_2d.to(torch.complex64)
+    for i in range(k):
+        phi_2d = torch.outer(Vx[i], Vy[i])  # (Nx, Ny)
+        Phi_f[i] = torch.fft.rfft2(
+            phi_2d, s=(grid_size_x, grid_size_y)
+        ).to(torch.complex64)
 
+    # ---------------------------
+    # 4) Cache
+    # ---------------------------
     payload = {
-        "eigfuncs_rfft2d": Phi_f.cpu(),
+        "Phi_f": Phi_f.cpu(),
         "grid_size_x": grid_size_x,
         "grid_size_y": grid_size_y,
-        "num_eigenfunc": num_eigenfunc,
+        "k": k,
         "basis": basis,
     }
     torch.save(payload, cache_path)
-    return Phi_f.to(torch.complex64)
 
+    return Phi_f
 
 # =========================================================
 # 2) Core STU spatial operator (2D)
@@ -148,12 +249,14 @@ class STULayer2D(nn.Module):
         self.Theta = nn.Parameter(torch.empty(self.num_hilbert_functions, self.lifting_dim, self.lifting_dim))
         nn.init.kaiming_uniform_(self.Theta, a=math.sqrt(5))
 
-        # gated linear unit on the aggregated signal
-        self.glu_val = nn.Conv2d(self.lifting_dim, self.lifting_dim, kernel_size=1)
-        self.glu_gate = nn.Conv2d(self.lifting_dim, self.lifting_dim, kernel_size=1)
-
         # simple per-position normalization over channels
         self.norm = nn.LayerNorm(self.lifting_dim)
+        
+        # ---- Flash STU MLP block ----
+        hidden_dim = 2 * lifting_dim  # expansion ratio like Flash-STU
+        self.mlp_fc1 = nn.Conv2d(lifting_dim, hidden_dim, kernel_size=1)
+        self.mlp_fc2 = nn.Conv2d(hidden_dim, lifting_dim, kernel_size=1)
+        self.act = nn.GELU()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
@@ -183,11 +286,11 @@ class STULayer2D(nn.Module):
     
         # Aggregate over modes
         S = U_mix.sum(dim=2)  # (batch_size, lifting_dim, grid_size_x, grid_size_y)
-
-        # GLU
-        V = self.glu_val(S)
-        G = torch.sigmoid(self.glu_gate(S))
-        out = V * G
+        
+        # ---- Flash-STU MLP ----
+        H = self.mlp_fc1(S)
+        H = self.act(H)
+        out = self.mlp_fc2(H)
 
         # Residual
         return x + out

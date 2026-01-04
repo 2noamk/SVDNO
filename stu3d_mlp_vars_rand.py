@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import math
 import os
 from pathlib import Path
@@ -15,6 +17,113 @@ from scipy.linalg import hilbert
 #    (reuse the 1D Hilbert basis and build a separable 2D basis)
 # =========================================================
 
+def _is_power_of_two(n: int) -> bool:
+    return n > 0 and (n & (n - 1)) == 0
+
+
+def _orthonormalize_rows(V: torch.Tensor) -> torch.Tensor:
+    """
+    Given V shape (L, L), returns row-orthonormal matrix (L, L).
+    We do QR on V^T so columns become orthonormal, then transpose back.
+    """
+    Q, _ = torch.linalg.qr(V.T)   # Q: (L, L), columns orthonormal
+    return Q.T
+
+
+def _build_fourier_real_basis(L: int, dtype=torch.float64) -> torch.Tensor:
+    """
+    Real orthonormal Fourier basis on a length-L grid:
+      v0 = constant
+      then cos(2π m n/L), sin(2π m n/L) pairs
+      (and Nyquist cosine when L even)
+    Returns V shape (L, L) with orthonormal rows (up to numerical precision).
+    """
+    n = torch.arange(L, dtype=dtype)
+    V = torch.zeros((L, L), dtype=dtype)
+
+    # Row 0: constant
+    V[0, :] = 1.0 / math.sqrt(L)
+
+    r = 1  # next row index
+    max_m = L // 2
+
+    for m in range(1, max_m + 1):
+        # Nyquist frequency (only cosine) when L even and m == L/2
+        if (L % 2 == 0) and (m == L // 2):
+            V[r, :] = math.sqrt(2.0 / L) * torch.cos(2 * math.pi * m * n / L)
+            r += 1
+        else:
+            V[r, :] = math.sqrt(2.0 / L) * torch.cos(2 * math.pi * m * n / L)
+            r += 1
+            if r < L:
+                V[r, :] = math.sqrt(2.0 / L) * torch.sin(2 * math.pi * m * n / L)
+                r += 1
+        if r >= L:
+            break
+
+    # In rare cases due to loop structure, ensure we filled all rows
+    # (should already be exact for all L).
+    return V
+
+
+def _build_chebyshev_basis(L: int, dtype=torch.float64) -> torch.Tensor:
+    """
+    Chebyshev T_m basis sampled on x in [-1, 1].
+    We then QR-orthonormalize rows for stability.
+    """
+    # Chebyshev nodes often use cos(pi*(i+0.5)/L), but you likely want uniform grid points.
+    # We'll use uniform grid; then orthonormalize to avoid ill-conditioning.
+    x = torch.linspace(-1.0, 1.0, L, dtype=dtype)
+    theta = torch.acos(torch.clamp(x, -1.0, 1.0))  # acos needs clamp
+
+    V = torch.empty((L, L), dtype=dtype)
+    for m in range(L):
+        V[m, :] = torch.cos(m * theta)  # T_m(x)
+
+    V = _orthonormalize_rows(V)
+    return V
+
+
+def _build_haar_wavelet_basis(L: int, dtype=torch.float64) -> torch.Tensor:
+    """
+    Orthonormal Haar wavelet basis (rows) for length L.
+    Requires L to be a power of 2.
+
+    Constructs:
+      - one scaling function (constant)
+      - wavelets at scales 1,2,4,...,L/2 with appropriate normalization
+    """
+    if not _is_power_of_two(L):
+        raise ValueError(f"Haar wavelet basis requires grid_size power-of-2, got L={L}.")
+
+    V = torch.zeros((L, L), dtype=dtype)
+
+    # Scaling (constant) row
+    V[0, :] = 1.0 / math.sqrt(L)
+
+    r = 1
+    # scale s is the half-support length of the wavelet block
+    s = 1
+    while s < L and r < L:
+        block = 2 * s
+        # number of wavelets at this scale
+        num = L // block
+        # amplitude so each wavelet has L2 norm 1
+        amp = 1.0 / math.sqrt(block)
+
+        for j in range(num):
+            start = j * block
+            mid = start + s
+            end = start + block
+            V[r, start:mid] = amp
+            V[r, mid:end] = -amp
+            r += 1
+            if r >= L:
+                break
+        s *= 2
+
+    return V
+
 
 @torch.no_grad()
 def build_stu_basis_rfft_3d(
@@ -22,92 +131,90 @@ def build_stu_basis_rfft_3d(
     grid_size_y: int,
     grid_size_z: int,
     num_eigenfunc: int,
-    basis: str = "random",
+    basis: str = "fourier",   # hilbert | random | fourier | chebyshev | haar
     cache_dir: str | Path = "./basis_cache",
 ) -> torch.Tensor:
     """
-    Build a separable 3D STU basis on an grid_size_x×grid_size_y×grid_size_z grid in the frequency domain.
-
-    We first build 1D Hilbert bases along each axis (spatial domain),
-    then form outer products to get 3D eigenfunctions phi_{i,j}(x,y,z),
-    and finally take a 3D real FFT.
+    Build a separable (tied-index) 3D STU basis on an Nx×Ny×Nz grid in the frequency domain.
 
     Returns
     -------
-    Phi_f : (num_hilbert_functions, grid_size_x, grid_size_y, grid_size_z_r) complex64
-        and grid_size_z_r = grid_size_z//2 + 1.
+    Phi_f : (k, Nx, Ny, Nz//2 + 1) complex64
     """
-    grid_size_x = int(grid_size_x)
-    grid_size_y = int(grid_size_y)
-    grid_size_z = int(grid_size_z)
-    num_eigenfunc = int(num_eigenfunc)
-    sqrt_num_eigenfunc = int(math.ceil(math.sqrt(num_eigenfunc)))
-    assert grid_size_x > 0 and grid_size_y > 0 and grid_size_z > 0
-    assert num_eigenfunc >= 1 and num_eigenfunc <= grid_size_x and num_eigenfunc <= grid_size_y and num_eigenfunc <= grid_size_z
+    Nx, Ny, Nz = int(grid_size_x), int(grid_size_y), int(grid_size_z)
+    k = int(num_eigenfunc)
+    assert Nx > 0 and Ny > 0 and Nz > 0
+    assert 1 <= k <= min(Nx, Ny, Nz)
 
+    basis = basis.lower()
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_path = cache_dir / f"{basis}_rfft3d_grid_size_x{grid_size_x}_grid_size_y{grid_size_y}_grid_size_z{grid_size_z}_l{num_eigenfunc}.pt"
+    cache_path = cache_dir / f"{basis}_rfft3d_x{Nx}_y{Ny}_z{Nz}_k{k}.pt"
 
-    if basis == "hilbert":
-         
-        # Build 1D Hilbert eigenvectors in spatial domain for each axis
-        Zx = torch.tensor(hilbert(grid_size_x), dtype=torch.float64)
-        wx, Vx = torch.linalg.eigh(Zx)   # (grid_size_x,), (grid_size_x, grid_size_x)
-        idx_x = torch.argsort(wx, descending=True)[:num_eigenfunc]
-        Vx_top = Vx.T[idx_x]            # (num_eigenfunc, grid_size_x)
+    # ---------------------------
+    # 1) Cache
+    # ---------------------------
+    if cache_path.exists():
+        payload = torch.load(cache_path, map_location="cpu")
+        return payload["Phi_f"].to(torch.complex64)
 
-        Zy = torch.tensor(hilbert(grid_size_y), dtype=torch.float64)
-        wy, Vy = torch.linalg.eigh(Zy)  # (grid_size_y,), (grid_size_y, grid_size_y)
-        idx_y = torch.argsort(wy, descending=True)[:num_eigenfunc]
-        Vy_top = Vy.T[idx_y]            # (num_eigenfunc, grid_size_y)
+    # ---------------------------
+    # 2) Build 1D bases (rows orthonormal)
+    # ---------------------------
+    def build_1d_basis(L: int) -> torch.Tensor:
+        if basis == "hilbert":
+            from scipy.linalg import hilbert
+            Z = torch.tensor(hilbert(L), dtype=torch.float64)
+            w, V = torch.linalg.eigh(Z)
+            idx = torch.argsort(w, descending=True)
+            return V.T[idx]  # rows
 
-        Zz = torch.tensor(hilbert(grid_size_z), dtype=torch.float64)
-        wz, Vz = torch.linalg.eigh(Zz)  # (grid_size_z,), (grid_size_z, grid_size_z)
-        idx_z = torch.argsort(wz, descending=True)[:num_eigenfunc]
-        Vz_top = Vz.T[idx_z]            # (num_eigenfunc, grid_size_z)
-        
-    elif basis == "random":
-        # --- X axis ---
-        Rx = torch.randn(grid_size_x, grid_size_x, dtype=torch.float64)  # random matrix
-        Qx, _ = torch.linalg.qr(Rx)                                      # Qx: (grid_size_x, grid_size_x), columns orthonormal
-        Vx_top = Qx.T[:num_eigenfunc]                                    # (num_eigenfunc, grid_size_x)
+        elif basis == "random":
+            R = torch.randn(L, L, dtype=torch.float64)
+            Q, _ = torch.linalg.qr(R)
+            return Q.T
 
-        # --- Y axis ---
-        Ry = torch.randn(grid_size_y, grid_size_y, dtype=torch.float64)
-        Qy, _ = torch.linalg.qr(Ry)
-        Vy_top = Qy.T[:num_eigenfunc]                                    # (num_eigenfunc, grid_size_y)
+        elif basis == "fourier":
+            return _build_fourier_real_basis(L, dtype=torch.float64)
 
-        # --- Z axis ---
-        Rz = torch.randn(grid_size_z, grid_size_z, dtype=torch.float64)
-        Qz, _ = torch.linalg.qr(Rz)
-        Vz_top = Qz.T[:num_eigenfunc]                                    # (num_eigenfunc, grid_size_z)
+        elif basis == "chebyshev":
+            return _build_chebyshev_basis(L, dtype=torch.float64)
 
-    # Build separable 3D basis functions and take rfft2
-    grid_size_z_r = grid_size_z // 2 + 1
-    Phi_f = torch.empty((num_eigenfunc, grid_size_x, grid_size_y, grid_size_z_r), dtype=torch.complex64)
-   
-    l_idx = 0
-    for i in range(num_eigenfunc):
-        phi_x = Vx_top[i]  # (grid_size_x,)
-        phi_y = Vy_top[i]  # (grid_size_y,)
-        phi_z = Vz_top[i]  # (grid_size_z,)
-        phi_3d = torch.einsum('i,j,k->ijk', (phi_x, phi_y, phi_z))  # (grid_size_x, grid_size_y, grid_size_z)
-        phi_f_3d = torch.fft.rfftn(phi_3d, s=(grid_size_x, grid_size_y, grid_size_z))  # (grid_size_x, grid_size_y, grid_size_z_r)
-        Phi_f[l_idx] = phi_f_3d.to(torch.complex64)
-        l_idx += 1
+        elif basis in ("wavelet", "haar"):
+            return _build_haar_wavelet_basis(L, dtype=torch.float64)
 
+        else:
+            raise ValueError(f"Unknown basis: {basis}")
 
+    Vx = build_1d_basis(Nx)[:k]  # (k, Nx)
+    Vy = build_1d_basis(Ny)[:k]  # (k, Ny)
+    Vz = build_1d_basis(Nz)[:k]  # (k, Nz)
+
+    # ---------------------------
+    # 3) Build separable 3D modes + rFFT
+    # ---------------------------
+    Nz_r = Nz // 2 + 1
+    Phi_f = torch.empty((k, Nx, Ny, Nz_r), dtype=torch.complex64)
+
+    for i in range(k):
+        # (Nx, Ny, Nz)
+        phi_3d = torch.einsum("i,j,k->ijk", Vx[i], Vy[i], Vz[i])
+        Phi_f[i] = torch.fft.rfftn(phi_3d, s=(Nx, Ny, Nz)).to(torch.complex64)
+
+    # ---------------------------
+    # 4) Cache
+    # ---------------------------
     payload = {
-        "eigfuncs_rfft3d": Phi_f.cpu(),
-        "grid_size_x": grid_size_x,
-        "grid_size_y": grid_size_y,
-        "grid_size_z": grid_size_z,
-        "num_eigenfunc": num_eigenfunc,
+        "Phi_f": Phi_f.cpu(),
+        "grid_size_x": Nx,
+        "grid_size_y": Ny,
+        "grid_size_z": Nz,
+        "k": k,
+        "basis": basis,
     }
     torch.save(payload, cache_path)
-    return Phi_f.to(torch.complex64)
 
+    return Phi_f
 
 # =========================================================
 # 2) Core STU spatial operator (2D)

@@ -8,6 +8,9 @@ import pandas as pd
 import torch.nn.functional as F
 import matplotlib.pyplot as plt
 from svd3d import SVD3d, MLP3D
+from stu1d_mlp import STU1d
+from stu2d_mlp import STU2d
+from stu3d_mlp import STU3d
 
 
 from timeit import default_timer
@@ -15,6 +18,12 @@ from timeit import default_timer
 sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
 from utils import LpLoss, MaxError
 
+def export_hilbert_coeffs(model):
+    coeffs = {}
+    for name, p in model.named_parameters():
+        if "Theta" in name:   # matches STU layer param name
+            coeffs[name] = p.detach().cpu()
+    return coeffs
 
 def set_excel_path(data_name, model_name='svd', mno=False, no_orth=False):
     if mno:
@@ -397,27 +406,30 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         device=device,
         )
 
-    save_to_excel(
-        data_name=data_name, 
-        num_eigenfunc=num_eigenfunc, 
-        H=H, 
-        N_H=N_H, 
-        lifting_dim=lifting_dim, 
-        learning_rate=learning_rate, 
-        loss_type=loss_type,
-        random_seed=random_seed,
-        last_test_loss=last_test_loss, 
-        last_test_orn=last_test_orn,
-        test_lm=test_lm,
-        step_size=step_size, 
-        gamma=gamma, 
-        mlp_type=mlp_type,
-        mno=mno, 
-        no_orth=no_orth,
-        model_name=model_name,
-        )
+    # save_to_excel(
+    #     data_name=data_name, 
+    #     num_eigenfunc=num_eigenfunc, 
+    #     H=H, 
+    #     N_H=N_H, 
+    #     lifting_dim=lifting_dim, 
+    #     learning_rate=learning_rate, 
+    #     loss_type=loss_type,
+    #     random_seed=random_seed,
+    #     last_test_loss=last_test_loss, 
+    #     last_test_orn=last_test_orn,
+    #     test_lm=test_lm,
+    #     step_size=step_size, 
+    #     gamma=gamma, 
+    #     mlp_type=mlp_type,
+    #     mno=mno, 
+    #     no_orth=no_orth,
+    #     model_name=model_name,
+    #     )
 
-
+    if model_class in [STU1d, STU2d, STU3d]:
+        coeffs = export_hilbert_coeffs(model)
+        os.makedirs("coeffs", exist_ok=True)
+        torch.save(coeffs, f"coeffs/{data_name}_L{num_eigenfunc}_d{lifting_dim}_seed{random_seed}.pt")
     torch.cuda.empty_cache()
     
     return  

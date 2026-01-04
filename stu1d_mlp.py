@@ -29,27 +29,27 @@ def build_stu_basis_rfft(
     Phi_f : (l=num_hilbert_functions, n_r) complex64
         RFFT of the selected eigenvectors, where n_r = grid_size//2 + 1.
     """
-    L = int(grid_size)
-    assert 1 <= k <= L
+    grid_size = int(grid_size)
+    assert 1 <= k <= grid_size
     basis = basis.lower()
     assert basis == "hilbert"
 
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_path = cache_dir / f"{basis}_rfft_L{L}.pt"
+    cache_path = cache_dir / f"{basis}_rfft_L{grid_size}.pt"
 
     if cache_path.exists():
         payload = torch.load(cache_path, map_location="cpu")
         w = payload["eigvals"]
         V_f = payload["eigvecs_rfft"]
-        grid_size_r = L // 2 + 1
-        assert isinstance(w, torch.Tensor) and w.ndim == 1 and w.numel() == L
-        assert isinstance(V_f, torch.Tensor) and V_f.shape == (L, grid_size_r)
+        grid_size_r = grid_size // 2 + 1
+        assert isinstance(w, torch.Tensor) and w.ndim == 1 and w.numel() == grid_size
+        assert isinstance(V_f, torch.Tensor) and V_f.shape == (grid_size, grid_size_r)
     else:
-        Z = torch.tensor(hilbert(L), dtype=torch.float64)
+        Z = torch.tensor(hilbert(grid_size), dtype=torch.float64)
         w, V = torch.linalg.eigh(Z)           # ascending λ
-        V_t = V.T                             # (L, L)
-        V_f = torch.fft.rfft(V_t, n=L, dim=-1)  # (L, grid_size_r)
+        V_t = V.T                             # (grid_size, grid_size)
+        V_f = torch.fft.rfft(V_t, n=grid_size, dim=-1)  # (grid_size, grid_size_r)
         payload = {
             "eigvals": w.cpu(),
             "eigvecs_rfft": V_f.to(torch.complex64).cpu()
@@ -81,7 +81,7 @@ class STULayer(nn.Module):
         )
         nn.init.kaiming_uniform_(self.Theta, a=math.sqrt(5))
 
-        self.norm = nn.LayerNorm(lifting_dim)
+        # self.norm = nn.LayerNorm(lifting_dim)
 
         # ---- Flash STU MLP block ----
         hidden_dim = 2 * lifting_dim  # expansion ratio like Flash-STU
@@ -97,14 +97,29 @@ class STULayer(nn.Module):
         if x.dtype != torch.float32:
             x = x.to(torch.float32)
 
-        z = self.norm(x.transpose(1, 2)).transpose(1, 2)
+        # z = self.norm(x.transpose(1, 2)).transpose(1, 2)
+        z = x
+        
+        # Xf = torch.fft.rfft(z, dim=-1)
+        # Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)
+        # U = torch.fft.irfft(Uf, n=self.grid_size, dim=-1)
 
-        Xf = torch.fft.rfft(z, dim=-1)
-        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)
-        U = torch.fft.irfft(Uf, n=self.grid_size, dim=-1)
+        # U_mix = torch.einsum("bdln,lhd->bhln", U, self.Theta)
+        # S = U_mix.sum(dim=2)  # (batch, lifting_dim, grid_size)
+        
+        Xf = torch.fft.rfft(z, dim=-1)  # (B, d, R) complex
+        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (B, d, L, R) complex
 
-        U_mix = torch.einsum("bdln,lhd->bhln", U, self.Theta)
-        S = U_mix.sum(dim=2)  # (batch, lifting_dim, grid_size)
+        # Uf = A + iB
+        A = Uf.real  # (B, d, L, R) float
+        B = Uf.imag  # (B, d, L, R) float
+
+        # Mix d -> h using Theta (real), and sum over l directly
+        Sf_re = torch.einsum("bdlr,lhd->bhr", A, self.Theta)  # (B, h, R) float
+        Sf_im = torch.einsum("bdlr,lhd->bhr", B, self.Theta)  # (B, h, R) float
+
+        Sf = torch.complex(Sf_re, Sf_im)  # (B, h, R) complex
+        S = torch.fft.irfft(Sf, n=self.grid_size, dim=-1)     # (B, h, N) float
 
         # ---- Flash-STU MLP ----
         H = self.mlp_fc1(S)
@@ -112,6 +127,7 @@ class STULayer(nn.Module):
         out = self.mlp_fc2(H)
 
         return x + out
+    
 
 # =========================================================
 # 3) Local lifting + grid addition

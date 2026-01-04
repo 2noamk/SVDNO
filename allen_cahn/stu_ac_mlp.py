@@ -279,45 +279,44 @@ if __name__ == "__main__":
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/ac_16_stu.txt python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py
 
-
-
+      
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
   --num_eigenfunc 16 \
   --lifting_dim 64 \
-  --random_seed 0
+  --random_seed 0 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
   --num_eigenfunc 16 \
   --lifting_dim 64 \
   --random_seed 1
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
   --num_eigenfunc 16 \
   --lifting_dim 64 \
   --random_seed 2
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
   --num_eigenfunc 16 \
   --lifting_dim 64 \
   --random_seed 3
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
   --num_eigenfunc 16 \
   --lifting_dim 64 \
   --random_seed 4
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
   --num_eigenfunc 16 \
   --lifting_dim 64 \
@@ -325,28 +324,28 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
   
 
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
   --num_eigenfunc 16 \
   --lifting_dim 64 \
   --random_seed 6
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
   --num_eigenfunc 16 \
   --lifting_dim 64 \
   --random_seed 7
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
   --num_eigenfunc 16 \
   --lifting_dim 64 \
   --random_seed 8
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
   --num_eigenfunc 16 \
   --lifting_dim 64 \

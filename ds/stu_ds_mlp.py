@@ -270,10 +270,9 @@ if __name__ == "__main__":
 """
  bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/ds_16_stu.txt python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py
 
-
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -281,7 +280,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -289,7 +288,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -297,7 +296,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -305,7 +304,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -313,7 +312,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -321,7 +320,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -329,14 +328,14 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
   --random_seed 7
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -344,7 +343,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_r.txt \
+  -o /u/noamkoren/SVDNO/ds_20_32_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/ds/stu_ds_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \

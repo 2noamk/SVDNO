@@ -138,23 +138,47 @@ class STULayer2D(nn.Module):
             x = x.to(torch.float32)
 
         # LayerNorm over channels, keep shape (batch_size, lifting_dim, grid_size_x, grid_size_y)
-        z = self.norm(x.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)  # (batch_size, lifting_dim, grid_size_x, grid_size_y)
+        # z = self.norm(x.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)  # (batch_size, lifting_dim, grid_size_x, grid_size_y)
+        
+        z=x
 
-        # 2D RFFT over spatial dimensions
-        Xf = torch.fft.rfft2(z, dim=(-2, -1))  # (batch_size, lifting_dim, grid_size_x, grid_size_y_r) What is grid_size_y_r, why not grid_size_x_r also?
+        # # 2D RFFT over spatial dimensions
+        # Xf = torch.fft.rfft2(z, dim=(-2, -1))  # (batch_size, lifting_dim, grid_size_x, grid_size_y_r) What is grid_size_y_r, why not grid_size_x_r also?
 
-        # Project onto num_hilbert_functions modes with Phi_f:
-        #   Xf (batch_size, lifting_dim, 1, grid_size_x, grid_size_y_r) * Phi_f^* (1, 1, num_hilbert_functions, grid_size_x, grid_size_y_r)
-        Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y_r) what exactly does this do?
+        # # Project onto num_hilbert_functions modes with Phi_f:
+        # #   Xf (batch_size, lifting_dim, 1, grid_size_x, grid_size_y_r) * Phi_f^* (1, 1, num_hilbert_functions, grid_size_x, grid_size_y_r)
+        # Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y_r) what exactly does this do?
 
-        # Back to spatial domain (circular) via inverse rfft2
-        U = torch.fft.irfft2(Uf, s=(self.grid_size_x, self.grid_size_y), dim=(-2, -1))  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y)
+        # # Back to spatial domain (circular) via inverse rfft2
+        # U = torch.fft.irfft2(Uf, s=(self.grid_size_x, self.grid_size_y), dim=(-2, -1))  # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y)
 
-        # b d l x y , l h d -> b h l x y
-        U_mix = torch.einsum("bdlxy,lhd->bhlxy", U, self.Theta) # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y)
+        # # b d l x y , l h d -> b h l x y
+        # U_mix = torch.einsum("bdlxy,lhd->bhlxy", U, self.Theta) # (batch_size, lifting_dim, num_hilbert_functions, grid_size_x, grid_size_y)
     
-        # Aggregate over modes
-        S = U_mix.sum(dim=2)  # (batch_size, lifting_dim, grid_size_x, grid_size_y)
+        # # Aggregate over modes
+        # S = U_mix.sum(dim=2)  # (batch_size, lifting_dim, grid_size_x, grid_size_y)
+        
+        # 2D RFFT over spatial dims
+        Xf = torch.fft.rfft2(z, dim=(-2, -1))  # (B, d, Nx, Ny_r) complex
+
+        # Apply basis filters in freq
+        Phi = self.Phi_f.conj().unsqueeze(0).unsqueeze(0)     # (1, 1, L, Nx, Ny_r)
+        Uf  = Xf.unsqueeze(2) * Phi                            # (B, d, L, Nx, Ny_r) complex
+
+        # Keep Theta real: mix real/imag parts separately
+        A = Uf.real  # (B, d, L, Nx, Ny_r)
+        B = Uf.imag  # (B, d, L, Nx, Ny_r)
+
+        # Mix d -> h and sum over l directly in freq
+        # Result: (B, h, Nx, Ny_r)
+        Sf_re = torch.einsum("bdlxy,lhd->bhxy", A, self.Theta)
+        Sf_im = torch.einsum("bdlxy,lhd->bhxy", B, self.Theta)
+
+        Sf = torch.complex(Sf_re, Sf_im)  # (B, h, Nx, Ny_r) complex
+
+        # One inverse transform total
+        S = torch.fft.irfft2(Sf, s=(self.grid_size_x, self.grid_size_y), dim=(-2, -1))  # (B, h, Nx, Ny)
+
         
         # ---- Flash-STU MLP ----
         H = self.mlp_fc1(S)

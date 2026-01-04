@@ -273,7 +273,7 @@ if __name__ == "__main__":
  bsub -q normal -gpu num=1:mode=exclusive_process -M 100G -n 32  -o /u/noamkoren/SVDNO/mx3_stu.txt python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp_random.py
 
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_20_32_random_r.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_f_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp_random.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -281,7 +281,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_20_32_random_r.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_f_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp_random.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -289,7 +289,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_20_32_random_r.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_f_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp_random.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -297,7 +297,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_20_32_random_r.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_f_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp_random.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
@@ -305,7 +305,7 @@ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/mx3_20_32_random_r.txt \
+  -o /u/noamkoren/SVDNO/mx3_20_32_f_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp_random.py\
   --num_eigenfunc 20 \
   --lifting_dim 32 \
