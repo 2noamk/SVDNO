@@ -68,7 +68,7 @@ def train_and_test_grid(model, train_loader, test_loader,
                     gridx = torch.tensor(np.linspace(0, 1, size_x), dtype=torch.float)
                     grid = gridx.reshape(1, size_x, 1).repeat([batchsize, 1, 1]).to(x.device)
                 
-                if in_channels in [3, 4]:
+                elif in_channels in [3, 4]:
                     batchsize, size_x, size_y = x.shape[0], x.shape[1], x.shape[2]
                 
                     gridx = torch.linspace(0, 3, size_x, dtype=torch.float32)
@@ -80,8 +80,7 @@ def train_and_test_grid(model, train_loader, test_loader,
                     grid = torch.cat((gridx, gridy), dim=-1).to(x.device)
                     
                 
-                
-                if in_channels == 6:
+                elif in_channels == 6:
                     # x: [B, X, Y, Z, T_in, 6]
                     # B, X, Y, Z, T_in, V = x.shape
                     # device = x.device
@@ -113,6 +112,9 @@ def train_and_test_grid(model, train_loader, test_loader,
             else:
                 out = model(x)
 
+                    
+            if isinstance(out, tuple):
+                out = out[0]
             if out_dim and num_vars == 0:
                 if isinstance(grid_size, int):
                     out = out.reshape(batch_size, grid_size, out_dim)
@@ -197,8 +199,9 @@ def train_and_test_grid(model, train_loader, test_loader,
                     out = model(x, grid)
                 else:
                     out = model(x)
-
-           
+                    
+                if isinstance(out, tuple):
+                    out = out[0]
                 if out_dim and num_vars == 0:
                     if isinstance(grid_size, int):
                         out = out.reshape(batch_size, grid_size, out_dim)
