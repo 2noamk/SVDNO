@@ -81,7 +81,7 @@ class STULayer(nn.Module):
         )
         nn.init.kaiming_uniform_(self.Theta, a=math.sqrt(5))
 
-        # self.norm = nn.LayerNorm(lifting_dim)
+        self.norm = nn.LayerNorm(lifting_dim)
 
         # ---- Flash STU MLP block ----
         hidden_dim = 2 * lifting_dim  # expansion ratio like Flash-STU
@@ -97,15 +97,7 @@ class STULayer(nn.Module):
         if x.dtype != torch.float32:
             x = x.to(torch.float32)
 
-        # z = self.norm(x.transpose(1, 2)).transpose(1, 2)
-        z = x
-        
-        # Xf = torch.fft.rfft(z, dim=-1)
-        # Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)
-        # U = torch.fft.irfft(Uf, n=self.grid_size, dim=-1)
-
-        # U_mix = torch.einsum("bdln,lhd->bhln", U, self.Theta)
-        # S = U_mix.sum(dim=2)  # (batch, lifting_dim, grid_size)
+        z = self.norm(x.transpose(1, 2)).transpose(1, 2)        
         
         Xf = torch.fft.rfft(z, dim=-1)  # (B, d, R) complex
         Uf = Xf.unsqueeze(2) * self.Phi_f.conj().unsqueeze(0).unsqueeze(0)  # (B, d, L, R) complex

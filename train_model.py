@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 from svd3d import SVD3d, MLP3D
 from stu1d_mlp import STU1d
 from stu2d_mlp import STU2d
-from stu3d_mlp import STU3d
+from stu3d_mlp_vars import STU3d
 
 
 from timeit import default_timer
@@ -107,11 +107,83 @@ def save_to_excel(data_name, num_eigenfunc, H, N_H, lifting_dim, learning_rate, 
             else:
                 print(f"Failed to save to {excel_path} after {max_retries} retries.")
 
+
+
+def _rel_l2(pred, target, myloss):
+    # myloss expects (B, -1) typically
+    B = pred.shape[0]
+    return myloss(pred.reshape(B, -1), target.reshape(B, -1)).item()
+
+def boundary_interior_l2_rel(pred, target, myloss, b=3):
+    """
+    pred/target: shape (B, *spatial, C)  where spatial is 1D/2D/3D
+                 e.g. (B,N,C), (B,H,W,C), (B,D,H,W,C)
+    b: boundary thickness in grid points
+    """
+    assert pred.shape == target.shape, "pred and target must have same shape"
+    assert pred.dim() >= 3, "expected at least (B, spatial..., C)"
+    B = pred.shape[0]
+    C = pred.shape[-1]
+    spatial_shape = pred.shape[1:-1]
+    nd = len(spatial_shape)
+
+    # Clamp b to each spatial dimension
+    b_eff = []
+    for s in spatial_shape:
+        b_eff.append(min(b, s // 2))
+    # if any dim is too small, boundary might cover whole domain
+    # that's okay; interior mask may be empty.
+
+    device = pred.device
+    # Build boolean mask over spatial dims: True = boundary
+    # Start with all False, then mark boundary slabs along each axis.
+    boundary_mask = torch.zeros(spatial_shape, dtype=torch.bool, device=device)
+
+    # Mark boundary for each axis: indices < b or >= s-b
+    for axis, (s, bb) in enumerate(zip(spatial_shape, b_eff)):
+        if bb == 0:
+            continue
+        # Create slicers for low and high boundary slabs
+        low = [slice(None)] * nd
+        high = [slice(None)] * nd
+
+        low[axis] = slice(0, bb)
+        high[axis] = slice(s - bb, s)
+
+        boundary_mask[tuple(low)] = True
+        boundary_mask[tuple(high)] = True
+
+    interior_mask = ~boundary_mask
+
+    # Flatten spatial dims so we can index points easily
+    # pred_flat: (B, P, C) where P = prod(spatial_shape)
+    P = int(torch.tensor(spatial_shape).prod().item())
+    pred_flat = pred.reshape(B, P, C)
+    tgt_flat  = target.reshape(B, P, C)
+
+    boundary_idx = boundary_mask.reshape(P)
+    interior_idx = interior_mask.reshape(P)
+
+    # Handle edge case: interior could be empty if b is huge
+    out = {"l2_rel_full": _rel_l2(pred, target, myloss)}
+
+    if boundary_idx.any():
+        out["l2_rel_boundary"] = _rel_l2(pred_flat[:, boundary_idx, :], tgt_flat[:, boundary_idx, :], myloss)
+    else:
+        out["l2_rel_boundary"] = float("nan")
+
+    if interior_idx.any():
+        out["l2_rel_interior"] = _rel_l2(pred_flat[:, interior_idx, :], tgt_flat[:, interior_idx, :], myloss)
+    else:
+        out["l2_rel_interior"] = float("nan")
+
+    return out
+
 def train_and_test(model, train_loader, test_loader, 
                    ntrain, ntest, epochs, batch_size,
                    learning_rate, step_size, gamma, grid_size, in_dim=1, out_dim=0, num_vars=0,
                    loss_type='l2', y_normalizer=None, mno=False, no_orth=False,
-                   plot=False, save_model=False, data_name="", device='cuda'):
+                   plot=False, save_model=False, data_name="", boundary_loss=False, device='cuda'):
     
 
         
@@ -210,6 +282,7 @@ def train_and_test(model, train_loader, test_loader,
                 train_orn += float(orn_s)
 
          
+        # print(f"Train: x shape: {x.shape}, y shape: {y.shape}, out shape: {out.shape}")
          
         scheduler.step() # !!!  
         
@@ -217,6 +290,10 @@ def train_and_test(model, train_loader, test_loader,
         test_l2 = 0.0
         test_orn = 0.0
         test_lm = 0.0
+    
+        if boundary_loss:
+            test_boundary_loss = 0.0
+            test_interior_loss = 0.0
         
         all_preds = []
         all_truth = []
@@ -236,7 +313,7 @@ def train_and_test(model, train_loader, test_loader,
                 
                 if out_dim and (num_vars == 0):
                     if isinstance(grid_size, int):
-                        out = out.reshape(batch_size, grid_size, out_dim)
+                        out = out.reshape(batch_size, -1, out_dim)
                     else:
                         out = out.reshape(batch_size, *grid_size, out_dim)
                 elif out_dim and num_vars:
@@ -280,8 +357,22 @@ def train_and_test(model, train_loader, test_loader,
                     test_orn += orn_s.item()
                 else:
                     test_orn += float(orn_s)
+                
+                if out.dim() == 2:   # (B, N) -> treat as (B, N, 1)
+                    pred3 = out.unsqueeze(-1)
+                    tgt3  = y.unsqueeze(-1)
+                else:
+                    pred3 = out
+                    tgt3  = y
 
-    
+                metrics = boundary_interior_l2_rel(pred3, tgt3, myloss)
+                # accumulate metrics["l2_rel_boundary"] etc with bs-weighting
+                if boundary_loss:
+                    test_boundary_loss += metrics["l2_rel_boundary"] 
+                    test_interior_loss += metrics["l2_rel_interior"]    
+
+            # print(f"Test: x shape: {x.shape}, y shape: {y.shape}, out shape: {out.shape}")
+         
         
         train_mse /= len(train_loader)
         train_l2 /= ntrain
@@ -290,13 +381,23 @@ def train_and_test(model, train_loader, test_loader,
         test_orn /= ntest
         test_lm /= ntest
         
+        if boundary_loss:
+            test_boundary_loss /= ntest
+            test_interior_loss /= ntest
+        
         train_loss[ep] = train_l2
         test_loss[ep] = test_l2
         test_lm_loss[ep] = test_lm
         
         t2 = default_timer()
-        print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-orn-{:0.4f}, Train-L2-{:0.4f}, Test-orn-{:0.4f}, Test-L2-{:0.10f}, Test-Lm-{:0.10f}'
-            .format(ep, t2-t1, train_mse, train_orn, train_l2, test_orn, test_l2, test_lm))
+        
+        if boundary_loss:
+            print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-orn-{:0.4f}, Train-L2-{:0.4f}, Test-orn-{:0.4f}, Test-L2-{:0.10f}, Test-Lm-{:0.10f}, test_boundary_loss-{:0.10f}, test_interior_loss-{:0.10f}'
+                .format(ep, t2-t1, train_mse, train_orn, train_l2, test_orn, test_l2, test_lm, test_boundary_loss, test_interior_loss))
+        else:
+            print('Epoch-{}, Time-{:0.4f}, Train-MSE-{:0.4f}, Train-orn-{:0.4f}, Train-L2-{:0.4f}, Test-orn-{:0.4f}, Test-L2-{:0.10f}, Test-Lm-{:0.10f}'
+                .format(ep, t2-t1, train_mse, train_orn, train_l2, test_orn, test_l2, test_lm))
+        
         last_test_loss = test_l2
         last_test_orn = test_orn
         last_test_lm = test_lm
@@ -304,8 +405,7 @@ def train_and_test(model, train_loader, test_loader,
 
         y_pred = np.concatenate(all_preds, axis=0).ravel()
         y_true = np.concatenate(all_truth, axis=0).ravel()
-
-        
+                
     if plot:
         # 1) plot training vs. test L2 curves
         plt.figure()
@@ -344,7 +444,7 @@ def train_and_test(model, train_loader, test_loader,
 def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, test_loader, 
                 ntrain, ntest, num_eigenfunc, H, N_H, lifting_dim, epochs, batch_size,
                 learning_rate, step_size, gamma, grid_size, in_channel, grid_range, mlp_type, kernel_layers=4, in_dim=1, out_dim=0, num_vars=0, device='cuda',
-                loss_type='l2', y_normalizer=None, random_seed=0, plot=True, mno=False, no_orth=False, model_name='svd'):
+                loss_type='l2', y_normalizer=None, random_seed=0, plot=True, mno=False, no_orth=False, model_name='svd', boundary_loss=False):
     # if not no_random_seedturn
 
     if model_class == SVD3d:
@@ -403,6 +503,7 @@ def build_and_train_model(data_name, model_class, x_test, y_test, train_loader, 
         no_orth=no_orth,
         plot=plot,
         data_name=data_name,
+        boundary_loss=boundary_loss,
         device=device,
         )
 

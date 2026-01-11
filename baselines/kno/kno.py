@@ -100,29 +100,54 @@ class KNO1d(nn.Module):
         self.normalization = normalization
         if self.normalization:
             self.norm_layer = torch.nn.BatchNorm2d(op_size)
+    # def forward(self, x):
+    #     # Reconstruct
+    #     x_reconstruct = self.enc(x)
+    #     x_reconstruct = torch.tanh(x_reconstruct)
+    #     x_reconstruct = self.dec(x_reconstruct)
+    #     # Predict
+    #     x = self.enc(x) # Encoder
+    #     x = torch.tanh(x)
+    #     x = x.permute(0, 2, 1)
+    #     x_w = x
+    #     for i in range(self.decompose):
+    #         x1 = self.koopman_layer(x) # Koopman Operator
+    #         if self.linear_type:
+    #             x = x + x1
+    #         else:
+    #             x = torch.tanh(x + x1)
+    #     if self.normalization:
+    #         x = torch.tanh(self.norm_layer(self.w0(x_w)) + x)
+    #     else:
+    #         x = torch.tanh(self.w0(x_w) + x)
+    #     x = x.permute(0, 2, 1)
+    #     x = self.dec(x) # Decoder
+    #     return x, x_reconstruct
     def forward(self, x):
+        # x: (B, X, T)
+        x = x.permute(0, 2, 1)   # -> (B, T, X)
+
         # Reconstruct
-        x_reconstruct = self.enc(x)
-        x_reconstruct = torch.tanh(x_reconstruct)
-        x_reconstruct = self.dec(x_reconstruct)
+        x_reconstruct = self.dec(torch.tanh(self.enc(x)))  # (B, T, X)
+
         # Predict
-        x = self.enc(x) # Encoder
-        x = torch.tanh(x)
-        x = x.permute(0, 2, 1)
+        x = torch.tanh(self.enc(x))   # (B, T, op_size)
         x_w = x
-        for i in range(self.decompose):
-            x1 = self.koopman_layer(x) # Koopman Operator
-            if self.linear_type:
-                x = x + x1
-            else:
-                x = torch.tanh(x + x1)
+        for _ in range(self.decompose):
+            x1 = self.koopman_layer(x)      # expects (B, T, op_size)
+            x = x + x1 if self.linear_type else torch.tanh(x + x1)
+
         if self.normalization:
             x = torch.tanh(self.norm_layer(self.w0(x_w)) + x)
         else:
             x = torch.tanh(self.w0(x_w) + x)
-        x = x.permute(0, 2, 1)
-        x = self.dec(x) # Decoder
+
+        x = self.dec(x)               # (B, T, X)
+        x = x.permute(0, 2, 1)        # -> (B, X, T) to match your original format
+        x_reconstruct = x_reconstruct.permute(0, 2, 1)
+
         return x, x_reconstruct
+
 
 # Koopman 2D structure
 class Koopman_Operator2D(nn.Module):

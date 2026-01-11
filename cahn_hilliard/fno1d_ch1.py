@@ -67,7 +67,7 @@ x_train, x_test, y_test, train_loader, test_loader = read_single_data(
     batch_size=batch_size,
     initial_step=initial_step,
     reduced_resolution=reduced_resolution,
-    reduced_resolution_t=reduced_resolution_t,
+    reduced_resolution_t=reduced_resolution_t*8,
     reduced_batch=1,
     test_ratio=0.1)
 
@@ -75,6 +75,7 @@ ntrain=x_train.shape[0]
 ntest=x_test.shape[0]
 grid_size=x_test.shape[1]
 print(x_train.shape, x_test.shape, y_test.shape)
+out_dim = y_test.shape[-1]
 
 model = FNO1d(in_channels=in_channel, out_channels=out_dim, modes=16, width=64, initial_step=10).to(device)
 
@@ -102,7 +103,7 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/fno/ch1_fno.txt python -u /u/noamkoren/SVDNO/cahn_hilliard/fno1d_ch1.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/fno/ch1_fno_rt8.txt python -u /u/noamkoren/SVDNO/cahn_hilliard/fno1d_ch1.py
  
 
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \

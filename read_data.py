@@ -463,6 +463,103 @@ def read_single_data(
     return x_train, x_test, y_test, train_loader, test_loader
 
 
+def read_single_data_one_step(
+    file_path, 
+    batch_size=50,
+    initial_step=1,
+    reduced_resolution=1,
+    reduced_resolution_t=1,
+    reduced_batch=1,
+    test_ratio=0.1):
+    
+    with h5py.File(file_path, 'r') as f:
+        assert 'tensor' in f.keys(), "'tensor' key missing in file"
+
+        # Load data
+        _data = np.array(f['tensor'], dtype=np.float32)
+        nt = min(_data.shape[1], f['t-coordinate'].shape[0]) if 't-coordinate' in f else 1
+        
+        dim = 2 if 'y-coordinate' in f.keys() else 1  # 1-D or 2-D spatial
+
+        if dim == 1:
+            # 1D case: [n, t, x]
+            _data = _data[::reduced_batch, ::reduced_resolution_t, ::reduced_resolution]  # downsample
+            _data = np.transpose(_data[:, :, :], (0, 2, 1))  # → [n, x, t]
+            data = _data[:, :, :, None]  # → [n, x, t, 1]
+            
+            # Coordinates
+            x = np.array(f['x-coordinate'], dtype='f')
+            t = np.array(f['t-coordinate'], dtype='f')[:nt] if 't-coordinate' in f else np.array([0], dtype='f')
+
+            x = torch.tensor(x, dtype=torch.float)
+            t = torch.tensor(t, dtype=torch.float)
+            
+            
+            X, T = torch.meshgrid(x, t, indexing='ij')  # [x, t]
+            grid = torch.stack((X, T), dim=-1)[::reduced_resolution, ::reduced_resolution_t]  # [x//rr, t//rrt, 2]
+
+        
+
+        else:   
+            # 2D case: [n, t, x, y]
+            _data = _data[::reduced_batch, ::reduced_resolution_t, ::reduced_resolution, ::reduced_resolution]  # downsample
+            _data = np.transpose(_data[:, :, :, :], (0, 2, 3, 1))  # → [n, x, y, t]
+            data = _data[:, :, :, :, None]  # → [n, x, y, t, 1]
+            
+            x = np.array(f['x-coordinate'], dtype='f')
+            y = np.array(f['y-coordinate'], dtype='f')
+            t = np.array(f['t-coordinate'], dtype='f')[:nt] if 't-coordinate' in f else np.array([0], dtype='f')
+
+            x = torch.tensor(x, dtype=torch.float)
+            y = torch.tensor(y, dtype=torch.float)
+            t = torch.tensor(t, dtype=torch.float)
+            
+        
+            X, Y, T = torch.meshgrid(x, y, t, indexing="ij")
+            grid = torch.stack((X, Y, T), dim=-1)[::reduced_resolution, ::reduced_resolution, ::reduced_resolution_t]  # [x//rr, t//rrt, 2]
+
+
+            
+    data = torch.tensor(data, dtype=torch.float32)  # [n, x, t, 1]
+    total_samples = data.shape[0]
+    split_idx = int(total_samples * (1 - test_ratio))
+    # Inputs: timestep 0; Outputs: timestep 1
+    if dim == 1:
+        # data: [n, x, t, 1]
+        assert data.shape[2] > 1, "Need at least two time steps (t >= 2) for timestep 1 target."
+
+        # x = u(x, t0)  -> keep time dim of size 1
+        x_all = data[:, :, 0:1, :].squeeze(-1)      # [n, x, 1]
+
+        # y = u(x, t1)  -> also keep time dim of size 1
+        y_all = data[:, :, 1:2, :].squeeze(-1)      # [n, x, 1]
+
+    else:
+        # data: [n, x, y, t, 1]
+        assert data.shape[3] > 1, "Need at least two time steps (t >= 2) for timestep 1 target."
+
+        # x = u(x, y, t0)  -> [n, x, y, 1]
+        x_all = data[:, :, :, 0:1, :].squeeze(-1)   # [n, x, y, 1]
+
+        # y = u(x, y, t1)  -> [n, x, y, 1]
+        y_all = data[:, :, :, 1:2, :].squeeze(-1)   # [n, x, y, 1]
+
+    total_samples = data.shape[0]
+    split_idx = int(total_samples * (1 - test_ratio))
+
+    x_train = x_all[:split_idx]
+    y_train = y_all[:split_idx]
+    x_test = x_all[split_idx:]
+    y_test = y_all[split_idx:]
+
+    train_loader = DataLoader(TensorDataset(x_train, y_train),
+                              batch_size=batch_size, shuffle=True)
+    test_loader = DataLoader(TensorDataset(x_test, y_test),
+                             batch_size=batch_size, shuffle=False, drop_last=True)
+
+    return x_train, x_test, y_test, train_loader, test_loader
+
+
 def read_mult_data(
     file_path: str,
     batch_size: int       = 50,
@@ -581,6 +678,100 @@ def read_mult_data(
     )
 
     return x_train, x_test, y_test, train_loader, test_loader
+
+
+def read_mult_data_one_step(
+    file_path: str,
+    batch_size: int       = 50,
+    initial_step: int     = 1,
+    reduced_resolution: int      = 1,
+    reduced_resolution_t: int    = 1,
+    reduced_batch: int    = 1,
+    test_ratio: float     = 0.1,
+):
+    with h5py.File(file_path, "r") as f:
+        all_seeds   = sorted(f.keys())[::reduced_batch]
+        first_group = f[all_seeds[0]]
+
+        data_shape  = first_group["data"].shape           # (T, X[,Y], v)
+        dim         = len(data_shape) - 2                 # 1-D, 2-D, or 3-D spatial
+        T_full      = data_shape[0]
+
+        grid_x = first_group["grid"]["x"][()]
+        grid_t = first_group["grid"]["t"][()]
+        nt     = T_full // reduced_resolution_t
+
+        if dim == 1:
+            x = torch.tensor(grid_x, dtype=torch.float)
+            t = torch.tensor(grid_t[:T_full], dtype=torch.float)
+            X, T = torch.meshgrid(x, t, indexing="ij")
+        if dim == 2:
+            grid_y = first_group["grid"]["y"][()]
+            x  = torch.tensor(grid_x, dtype=torch.float)
+            y  = torch.tensor(grid_y, dtype=torch.float)
+            t  = torch.tensor(grid_t[:T_full], dtype=torch.float)
+            X, Y, T = torch.meshgrid(x, y, t, indexing="ij")
+        if dim == 3:
+            grid_y = first_group["grid"]["y"][()]
+            grid_z = first_group["grid"]["z"][()]
+            x  = torch.tensor(grid_x, dtype=torch.float)
+            y  = torch.tensor(grid_y, dtype=torch.float)
+            z  = torch.tensor(grid_z, dtype=torch.float)
+            t  = torch.tensor(grid_t[:T_full], dtype=torch.float)
+            X, Y, Z, T = torch.meshgrid(x, y, z, t, indexing="ij")
+
+    # ---------------  load every seed into memory ------------------
+    x_list, y_list = [], []
+    with h5py.File(file_path, "r") as f:
+        for seed in all_seeds:
+            dat = torch.tensor(f[seed]["data"][()], dtype=torch.float)  # (T, X[,Y], v)
+
+            # permute → [X[,Y[,Z]], T, v]
+            perm = list(range(1, len(dat.shape)-1)) + [0, len(dat.shape)-1]
+            dat  = dat.permute(*perm)
+
+            if dim == 1:
+                dat = dat[::reduced_resolution, ::reduced_resolution_t]          # [X//r, T//rt, v]
+            if dim == 2:
+                dat = dat[
+                    ::reduced_resolution,
+                    ::reduced_resolution,
+                    ::reduced_resolution_t,
+                ]                                                                 # [X//r, Y//r, T//rt, v]
+            if dim == 3:
+                dat = dat[
+                    ::reduced_resolution,
+                    ::reduced_resolution,
+                    ::reduced_resolution,
+                    ::reduced_resolution_t,
+                ]                                                                 # [X//r, Y//r, Z//r, T//rt, v]
+
+            # --- NEW: use only timestep 0 for x, timestep 1 for y ---
+            # dat shape here: [spatial..., T', v]
+            assert dat.shape[-2] > 1, "Need at least two time steps after downsampling."
+
+            x_list.append(dat[..., 0:1, :])   # [spatial..., 1, v]  (t = 0)
+            y_list.append(dat[..., 1:2, :])   # [spatial..., 1, v]  (t = 1)
+
+    # stack seeds and drop the v-channel dimension, keep the time dim
+    x_all = torch.stack(x_list).squeeze(-1)   # [N_seeds, spatial..., 1]
+    y_all = torch.stack(y_list).squeeze(-1)   # [N_seeds, spatial..., 1]
+
+    # ---------------  train / test split ---------------------------
+    N        = x_all.shape[0]
+    split    = int(N * (1 - test_ratio))
+    x_train, y_train = x_all[:split], y_all[:split]
+    x_test,  y_test  = x_all[split:], y_all[split:]
+
+    train_loader = DataLoader(
+        TensorDataset(x_train, y_train), batch_size=batch_size, shuffle=True
+    )
+    test_loader = DataLoader(
+        TensorDataset(x_test, y_test),  batch_size=batch_size, shuffle=False, drop_last=False
+    )
+
+    return x_train, x_test, y_test, train_loader, test_loader
+
 
 import sys
 import numpy as np

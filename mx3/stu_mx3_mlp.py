@@ -8,7 +8,7 @@ STU3d on MX data
 
     python stu_ds.py \
         --data_path /u/noamkoren/SVDNO/data/ac2/ac2.hdf5 \
-        --num_eigenfunc 20 --lifting_dim 64
+        --num_eigenfunc 20 --lifting_dim 32
 """
 
 import argparse
@@ -78,14 +78,14 @@ def get_args():
     parser.add_argument(
         "--num_eigenfunc",
         type=int,
-        default=16,
+        default=20,
         help="Number of eigenfunctions / STU modes (k_space).",
     )
 
     parser.add_argument(
         "--lifting_dim",
         type=int,
-        default=16,
+        default=32,
         help="Latent width C in STU; matches SVD1d lifting_dim.",
     )
     parser.add_argument(
@@ -258,7 +258,8 @@ def main():
         plot=not args.no_plot,
         mno=False,
         no_orth=True,                   # orthogonality regularization is SVD-specific
-        model_name='stu2d_mx3d'         # for saving purposes,
+        model_name='stu2d_mx3d',        # for saving purposes,
+        boundary_loss=True,
     )
 
     log_mem("[STU3d-MX] after training", proc)
@@ -270,14 +271,81 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 100G -n 32  -o /u/noamkoren/SVDNO/mx3_stu.txt python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 100G -n 32  -o /u/noamkoren/SVDNO/mx3_boundary.txt python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py
+  
+
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx_20_32_stu_mlp_4_r.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 4 \
+  --lifting_dim 32 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx_20_32_stu_mlp_8_r.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 8 \
+  --lifting_dim 32 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx_20_32_stu_mlp_12_r.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 32 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx_20_32_stu_mlp_16_r.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx_20_32_stu_mlp_20_r.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 32 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx_20_32_stu_mlp_24_r.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 24 \
+  --lifting_dim 32 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx_20_32_stu_mlp_32_r.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 32 \
+  --lifting_dim 32 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx3_16_32_mlp_rt8.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 32 \
+  --random_seed 0 \
+  --reduced_resolution_t 8
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
   -o /u/noamkoren/SVDNO/mx3_16_32_mlp_r.txt \
   python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
-  --num_eigenfunc 16 \
+  --num_eigenfunc 20 \
   --lifting_dim 32 \
-  --random_seed 0
+  --random_seed 0 \
+  --epochs 500
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/mx3_16_32_mlp_r.txt \
+  python -u /u/noamkoren/SVDNO/mx3/stu_mx3_mlp.py\
+  --num_eigenfunc 24 \
+  --lifting_dim 32 \
+  --random_seed 0 \
+  --epochs 500
   
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \

@@ -49,7 +49,6 @@ grid_range = 1
 in_channel = 2   # (a(x, y), x, t) for this case
 grid_size = 256
 in_dim = 1
-out_dim = 101
 loss_type = 'l2'
 initial_step=1
 reduced_resolution=4
@@ -60,7 +59,7 @@ x_train, x_test, y_test, train_loader, test_loader = read_single_data(
     batch_size=batch_size,
     initial_step=initial_step,
     reduced_resolution=reduced_resolution,
-    reduced_resolution_t=reduced_resolution_t,
+    reduced_resolution_t=reduced_resolution_t * 6,
     reduced_batch=1,
     test_ratio=0.1)
 
@@ -68,6 +67,7 @@ ntrain=x_train.shape[0]
 ntest=x_test.shape[0]
 grid_size=x_test.shape[1]
 print(x_train.shape, x_test.shape, y_test.shape)
+out_dim = y_test.shape[-1]
 
 model = FNO1d(in_channels=in_channel, out_channels=out_dim,  modes=16, width=64, initial_step=initial_step).to(device)
 
@@ -97,5 +97,5 @@ torch.cuda.empty_cache()
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/fno/dr1_fno.txt python -u /u/noamkoren/SVDNO/dr/fno1d_dr.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32  -o /u/noamkoren/SVDNO/baselines/fno/dr1_fno_rt6.txt python -u /u/noamkoren/SVDNO/dr/fno1d_dr.py
 """

@@ -28,7 +28,7 @@ sys.path.append("/u/noamkoren/SVDNO/")
 from read_data import read_single_data
 from train_model import build_and_train_model
 from utils import log_mem
-from stu1d_mlp import STU1d
+from stu1d_mlp_vary_grid import STU1d
 
 
 # =========================================================
@@ -260,6 +260,7 @@ def main():
         mno=False,
         no_orth=True,                   # orthogonality regularization is SVD-specific
         model_name='stu1d_dr',
+        boundary_loss=True,
     )
 
     log_mem("[STU1d-DR] after training", proc)
@@ -271,15 +272,57 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/dr_24_stu.txt python -u /u/noamkoren/SVDNO/dr/stu_dr_mlp.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/dr_boundary.txt python -u /u/noamkoren/SVDNO/dr/stu_dr_mlp.py
 
   
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
-  -o /u/noamkoren/SVDNO/dr_20_64_stu_mlp_n_r.txt \
+  -o /u/noamkoren/SVDNO/dr_20_64_stu_mlp_28_r.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr_mlp.py\
+  --num_eigenfunc 28 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_64_stu_mlp_8_r.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr_mlp.py\
+  --num_eigenfunc 8 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_64_stu_mlp_12_r.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr_mlp.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_64_stu_mlp_16_r.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_64_stu_mlp_20_r.txt \
   python -u /u/noamkoren/SVDNO/dr/stu_dr_mlp.py\
   --num_eigenfunc 20 \
   --lifting_dim 64 \
-  --random_seed 0
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_64_stu_mlp_24_r.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr_mlp.py\
+  --num_eigenfunc 24 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/dr_20_64_stu_mlp_32_r.txt \
+  python -u /u/noamkoren/SVDNO/dr/stu_dr_mlp.py\
+  --num_eigenfunc 32 \
+  --lifting_dim 64 \
+  --random_seed 0 
 
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
   -o /u/noamkoren/SVDNO/dr_20_64_stu_mlp_n_r.txt \

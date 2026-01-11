@@ -266,6 +266,7 @@ def main():
         mno=False,
         no_orth=True,                   # orthogonality regularization is SVD-specific
         model_name='stu1d_ac',
+        boundary_loss=True,
     )
 
     log_mem("[STU1d-AC] after training", proc)
@@ -277,9 +278,111 @@ if __name__ == "__main__":
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/ac_16_stu.txt python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32  -o /u/noamkoren/SVDNO/ac_boundary.txt python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py
+
+
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_20_64_stu_mlp_4_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py\
+  --num_eigenfunc 4 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_20_64_stu_mlp_8_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py\
+  --num_eigenfunc 8 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_20_64_stu_mlp_12_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py\
+  --num_eigenfunc 12 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_20_64_stu_mlp_16_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py\
+  --num_eigenfunc 16 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_20_64_stu_mlp_20_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py\
+  --num_eigenfunc 20 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_20_64_stu_mlp_24_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py\
+  --num_eigenfunc 24 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_20_64_stu_mlp_28_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py\
+  --num_eigenfunc 28 \
+  --lifting_dim 64 \
+  --random_seed 0 
+  
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_20_64_stu_mlp_32_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py\
+  --num_eigenfunc 32 \
+  --lifting_dim 64 \
+  --random_seed 0 
+      
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_rt12_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
+  --num_eigenfunc 16 \
+  --lifting_dim 64 \
+  --random_seed 0 \
+  --reduced_resolution_t 12
+      
 
       
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_rt14_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
+  --num_eigenfunc 16 \
+  --lifting_dim 64 \
+  --random_seed 0 \
+  --reduced_resolution_t 14
+
+      
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_rt16_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
+  --num_eigenfunc 16 \
+  --lifting_dim 64 \
+  --random_seed 0 \
+  --reduced_resolution_t 16
+
+      
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_rt18_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
+  --num_eigenfunc 16 \
+  --lifting_dim 64 \
+  --random_seed 0 \
+  --reduced_resolution_t 18
+
+      
+bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
+  -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_rt20_r.txt \
+  python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \
+  --num_eigenfunc 16 \
+  --lifting_dim 64 \
+  --random_seed 0 \
+  --reduced_resolution_t 20
+  
 bsub -q normal -gpu num=1:mode=exclusive_process -M 200G -n 32 \
   -o /u/noamkoren/SVDNO/ac_16_64_stu_mlp_n_r.txt \
   python -u /u/noamkoren/SVDNO/allen_cahn/stu_ac_mlp.py \

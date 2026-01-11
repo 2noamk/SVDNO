@@ -55,7 +55,7 @@ x_train, x_test, y_test, train_loader, test_loader = read_mult_data(
     batch_size=50,
     initial_step=1,
     reduced_resolution=4,
-    reduced_resolution_t=1,
+    reduced_resolution_t=1*6,
     reduced_batch=1,
     test_ratio=0.1)
 
@@ -63,6 +63,7 @@ ntrain=x_train.shape[0]
 ntest=x_test.shape[0]
 grid_size=x_test.shape[1]
 print(x_train.shape, x_test.shape, y_test.shape)
+out_dim = y_test.shape[-1]
 
 model = FNO1d(in_channels=in_channel, out_channels=out_dim,  modes=16, width=64, initial_step=initial_step).to(device)
 
@@ -88,5 +89,5 @@ train_and_test_grid(
 
 
 """
- bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 -o /u/noamkoren/SVDNO/baselines/fno/ds1_fno.txt python -u /u/noamkoren/SVDNO/ds/fno1d_ds.py
+ bsub -q normal -gpu num=1:mode=exclusive_process -M 80G -n 32 -o /u/noamkoren/SVDNO/baselines/fno/ds1_fno_rt6.txt python -u /u/noamkoren/SVDNO/ds/fno1d_ds.py
 """

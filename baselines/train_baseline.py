@@ -117,7 +117,7 @@ def train_and_test_grid(model, train_loader, test_loader,
                 out = out[0]
             if out_dim and num_vars == 0:
                 if isinstance(grid_size, int):
-                    out = out.reshape(batch_size, grid_size, out_dim)
+                    out = out.reshape(batch_size, -1, out_dim)
                 else:
                     out = out.reshape(batch_size, *grid_size, out_dim)
             elif out_dim and num_vars:
@@ -151,7 +151,9 @@ def train_and_test_grid(model, train_loader, test_loader,
             optimizer.step()
             train_mse += mse.item()
             train_l2 += l2.item()
-         
+        
+        print(f"Train: x shape: {x.shape}, y shape: {y.shape}, out shape: {out.shape}")
+
          
         scheduler.step() # !!!  
         
@@ -228,7 +230,10 @@ def train_and_test_grid(model, train_loader, test_loader,
                 
                 lm = MaxError(out.reshape(bs, -1), y.reshape(bs, -1)).item()
                 test_lm += lm
-                
+        
+        print(f"Test: x shape: {x.shape}, y shape: {y.shape}, out shape: {out.shape}")
+
+        
         train_mse /= len(train_loader)
         train_l2 /= ntrain
         test_l2 /= ntest
