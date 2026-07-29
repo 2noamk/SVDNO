@@ -1,7 +1,5 @@
 *.npy
 *.pyc
-/baselines/PDENNEval
-/baselines/PINTO
 *.hdf5
 *model
 *.png
