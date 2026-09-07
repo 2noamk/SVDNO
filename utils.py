@@ -211,15 +211,14 @@ class LpLoss(object):
         return self.rel(x, y)
 
 def MaxError(pred, target):
-    """return max error in a batch
+    """Sum of per-example absolute L-infinity errors.
 
-    pred: model output tensor of shape (bs, x1, ..., xd, t, v)
-    target: ground truth tensor of shape (bs, x1, ..., xd, t, v)
+    Trainers divide this sum by the number of evaluated examples. The previous
+    batchwise spatial maximum/mean was not a per-example L-infinity metric.
     """
-    errors = torch.abs(pred - target)
-    nc = errors.shape[-1]
-    res, _ = torch.max(errors.reshape([-1, nc]), dim=0) # retain the last dim
-    return res.mean()   # (v)
+    if pred.shape != target.shape:
+        raise ValueError("Prediction/target shape mismatch")
+    return (pred - target).abs().reshape(pred.shape[0], -1).amax(dim=1).sum()
 
 
 # A simple feedforward neural network

@@ -1,0 +1,63 @@
+{
+  "source": "/scratch/gpfs/EHAZAN/gm3460/IWS26/MambaGalerkinTransformerOg/libs",
+  "upstream": "https://github.com/Math-ML-X/Mamba-Neural-Operator",
+  "files": [
+    {
+      "file": "__init__.py",
+      "source_sha256": "2ce4b0d815f9b74d004f7828a797e767410e1a37cc13a7512adf171144627590",
+      "vendored_sha256": "2ce4b0d815f9b74d004f7828a797e767410e1a37cc13a7512adf171144627590"
+    },
+    {
+      "file": "ft.py",
+      "source_sha256": "3f021c86530d8f3a2748939a5893a7edafe1475e6bc53fac48a942e00460e1f4",
+      "vendored_sha256": "3f021c86530d8f3a2748939a5893a7edafe1475e6bc53fac48a942e00460e1f4"
+    },
+    {
+      "file": "layers.py",
+      "source_sha256": "e5034765ff021171b44f85fde8a031d4359fb6297828dc336cff316ccd9cd137",
+      "vendored_sha256": "e5034765ff021171b44f85fde8a031d4359fb6297828dc336cff316ccd9cd137"
+    },
+    {
+      "file": "mamba_ops.py",
+      "source_sha256": "eaa4184a964b471cf425151112370b504ef65a7cf1a381ab233503a6b9fda1d2",
+      "vendored_sha256": "eaa4184a964b471cf425151112370b504ef65a7cf1a381ab233503a6b9fda1d2"
+    },
+    {
+      "file": "mamba_ops_4.py",
+      "source_sha256": "c6c1aeba2b4dd8252b614cbb8a5b96327a05b647d7154c120a426b278b5f8ad2",
+      "vendored_sha256": "c6c1aeba2b4dd8252b614cbb8a5b96327a05b647d7154c120a426b278b5f8ad2"
+    },
+    {
+      "file": "model.py",
+      "source_sha256": "7ddfc956c8cc4a8c62ff02b30cd9b6e1ad22117d90f4aa96d6ce091eb5233555",
+      "vendored_sha256": "7ddfc956c8cc4a8c62ff02b30cd9b6e1ad22117d90f4aa96d6ce091eb5233555"
+    },
+    {
+      "file": "model_mamba.py",
+      "source_sha256": "be91e6f4f3396a30d51a9d8be6151d8db643ac846681be6ead2d5c4bed51e16c",
+      "vendored_sha256": "be91e6f4f3396a30d51a9d8be6151d8db643ac846681be6ead2d5c4bed51e16c"
+    },
+    {
+      "file": "ns_lite.py",
+      "source_sha256": "c3a94424385bed6acf81656a3ef76008c30af5f8793cd096c620a54f76f5bfb2",
+      "vendored_sha256": "c3a94424385bed6acf81656a3ef76008c30af5f8793cd096c620a54f76f5bfb2"
+    },
+    {
+      "file": "utils.py",
+      "source_sha256": "6b8f2e3e62d61421251688ca5441e703e5f18cd3c8e432dd787814d9c1a019d6",
+      "vendored_sha256": "6b8f2e3e62d61421251688ca5441e703e5f18cd3c8e432dd787814d9c1a019d6"
+    },
+    {
+      "file": "utils_ft.py",
+      "source_sha256": "02742d9c49345e99f812b394e9cfd9124e8ea3d99b96b587d7c4885df22ad966",
+      "vendored_sha256": "02742d9c49345e99f812b394e9cfd9124e8ea3d99b96b587d7c4885df22ad966"
+    },
+    {
+      "file": "utils_ft_new.py",
+      "source_sha256": "3413bc2f9ac1c882f6d1d575cdbeec1f42093588e4c290ed0bc7e41b793567a3",
+      "vendored_sha256": "3413bc2f9ac1c882f6d1d575cdbeec1f42093588e4c290ed0bc7e41b793567a3"
+    }
+  ],
+  "changes": [],
+  "policy": "All original model and support Python files, including __init__.py, are byte-for-byte copies. Only the external driver adapter differs."
+}

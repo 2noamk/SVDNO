@@ -1,3 +1,37 @@
+# Reworked SFO experiment code and results
+
+This branch contains the full deep revised SFO, the FNO/SVD-NO/MambaGalerkin adapters, shared data and training code, the eight configurations actually benchmarked, and the final results. The original baseline model implementations remain unchanged; fixes to the original experiment drivers and evaluation utilities are included.
+
+- [Final 32-run comparison](docs/BENCHMARK_RESULTS_20260907.md)
+- [Dataset contracts, hyperparameters, model sizes, and provenance](docs/EXPERIMENT_PROTOCOL.md)
+- [Revised filter specification and mathematical limits](docs/FILTER_THEORY.md)
+- [Original-repository bugs and required fixes](docs/ORIGINAL_REPO_BUGS_AND_FIXES.md)
+- [Machine-readable final results](research_audit/four_model_cluster_20260906/final_results_20260907.json)
+
+All 32 experiments completed: **8 datasets × 4 models, seed 0, 500 epochs each**. This is an exploratory comparison using source settings where recoverable and documented fallbacks otherwise; parameter counts are not tightly matched. Darcy, compressible flow, and corrected 2D reaction–diffusion use independent test splits. The original five tasks have validation-only results, labelled separately.
+
+## Run an experiment
+
+From the repository root, using Python 3.11 or newer and an appropriate PyTorch environment:
+
+```bash
+python -m pip install -e '.[test,legacy]'
+python -m pytest -q
+python -m sfo.train --config configs/viability/darcy_2d.json \
+  --data-path /path/to/2D_DarcyFlow_beta1.0_Train.hdf5 \
+  --output runs/darcy_2d/sfo/seed_0 --seed 0 --device cuda --variant sfo
+```
+
+Use `--variant fno`, `--variant svdno`, or `--variant mamba` with the same dataset configuration to select a baseline. The driver applies the per-model overrides stored in that configuration. Pass `--resume` only to continue a matching unfinished run. `--dry-run` checks real-data shapes and a forward/backward pass.
+
+Dataset sources and filenames are recorded in `configs/datasets.json`; `python -m sfo.acquire --help` describes download/hash verification. Datasets and trained checkpoint files remain external to Git. All completed metrics are included.
+
+MNO requires its compiled CUDA selective-scan environment in addition to the general dependencies above. The completed runs used PyTorch 2.6.0+cu126 on H100 GPUs. The original model files and license are in `sfo/vendor/mamba_galerkin/`, with byte-level provenance in `PROVENANCE.json`. The additional numerical verifier is `python -m scripts.verify_mamba --original-root /path/to/original/MambaGalerkin --output /path/to/check.json`. General CPU tests do not replace the archived GPU MNO verification.
+
+The experiment package is in `sfo/`, the actual benchmark settings are in `configs/viability/`, and final JSON data is in `research_audit/four_model_cluster_20260906/`. Cluster schedulers, job-launch templates, queue-management code, and intermediate cluster logs are deliberately omitted.
+
+## Original SVD-NO documentation
+
 # **Singular-Value-Decomposed Neural Operator (SVD-NO)**  
 Learning PDE solution operators via an explicit, trainable SVD kernel layer  
 

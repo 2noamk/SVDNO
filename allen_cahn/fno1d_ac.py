@@ -11,13 +11,12 @@ import h5py
 
 from timeit import default_timer
 
-sys.path.append("/u/noamkoren/SVDNO/")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from read_data import read_single_data
 
-sys.path.append("/u/noamkoren/SVDNO/baselines/")
-sys.path.append("/u/noamkoren/SVDNO/baselines/fno/")
-from fno import *
-from train_baseline import *
+from baselines.fno.fno import *
+from baselines.train_baseline import *
 
 
 import argparse
@@ -62,7 +61,7 @@ x_train, x_test, y_test, train_loader, test_loader = read_single_data(
     batch_size=batch_size,
     initial_step=initial_step,
     reduced_resolution=reduced_resolution,
-    reduced_resolution_t=reduced_resolution_t * 8,
+    reduced_resolution_t=reduced_resolution_t,
     reduced_batch=1,
     test_ratio=0.1)
 

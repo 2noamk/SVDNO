@@ -1,0 +1,470 @@
+{
+  "source_sha256": "69bb308fe00058b9e64864b1827e1277dae9c41fdf719a893e8a1ee1b4258731",
+  "baseline_models_unchanged": true,
+  "models": [
+    {
+      "dataset": "allen_cahn",
+      "variant": "sfo",
+      "parameters": 335845,
+      "real_scalar_parameters": 335845,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "allen_cahn",
+      "variant": "fno",
+      "parameters": 300325,
+      "real_scalar_parameters": 562469,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "allen_cahn",
+      "variant": "svdno",
+      "parameters": 269737,
+      "real_scalar_parameters": 269737,
+      "unused_declared_real_scalars": 16576,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "allen_cahn",
+      "variant": "mamba",
+      "parameters": 305877,
+      "real_scalar_parameters": 305877,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "diffusion_reaction",
+      "variant": "sfo",
+      "parameters": 401381,
+      "real_scalar_parameters": 401381,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "diffusion_reaction",
+      "variant": "fno",
+      "parameters": 300325,
+      "real_scalar_parameters": 562469,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "diffusion_reaction",
+      "variant": "svdno",
+      "parameters": 3003542,
+      "real_scalar_parameters": 3003542,
+      "unused_declared_real_scalars": 262665,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "diffusion_reaction",
+      "variant": "mamba",
+      "parameters": 305877,
+      "real_scalar_parameters": 305877,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "diffusion_sorption",
+      "variant": "sfo",
+      "parameters": 102437,
+      "real_scalar_parameters": 102437,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "diffusion_sorption",
+      "variant": "fno",
+      "parameters": 300325,
+      "real_scalar_parameters": 562469,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "diffusion_sorption",
+      "variant": "svdno",
+      "parameters": 222697,
+      "real_scalar_parameters": 222697,
+      "unused_declared_real_scalars": 16576,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "diffusion_sorption",
+      "variant": "mamba",
+      "parameters": 305877,
+      "real_scalar_parameters": 305877,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "cahn_hilliard",
+      "variant": "sfo",
+      "parameters": 401381,
+      "real_scalar_parameters": 401381,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "cahn_hilliard",
+      "variant": "fno",
+      "parameters": 300325,
+      "real_scalar_parameters": 562469,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "cahn_hilliard",
+      "variant": "svdno",
+      "parameters": 48959,
+      "real_scalar_parameters": 48959,
+      "unused_declared_real_scalars": 4224,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "cahn_hilliard",
+      "variant": "mamba",
+      "parameters": 305877,
+      "real_scalar_parameters": 305877,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 50
+    },
+    {
+      "dataset": "shallow_water",
+      "variant": "sfo",
+      "parameters": 401445,
+      "real_scalar_parameters": 401445,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "shallow_water",
+      "variant": "fno",
+      "parameters": 478277,
+      "real_scalar_parameters": 939077,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "shallow_water",
+      "variant": "svdno",
+      "parameters": 1973289,
+      "real_scalar_parameters": 1973289,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "shallow_water",
+      "variant": "mamba",
+      "parameters": 697525,
+      "real_scalar_parameters": 697525,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 1,
+      "output_channels": 101,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "darcy_2d",
+      "variant": "sfo",
+      "parameters": 394945,
+      "real_scalar_parameters": 394945,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 1,
+      "output_channels": 1,
+      "epochs": 500,
+      "batch_size": 20
+    },
+    {
+      "dataset": "darcy_2d",
+      "variant": "fno",
+      "parameters": 465377,
+      "real_scalar_parameters": 926177,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 1,
+      "output_channels": 1,
+      "epochs": 500,
+      "batch_size": 20
+    },
+    {
+      "dataset": "darcy_2d",
+      "variant": "svdno",
+      "parameters": 464457,
+      "real_scalar_parameters": 464457,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 1,
+      "output_channels": 1,
+      "epochs": 500,
+      "batch_size": 20
+    },
+    {
+      "dataset": "darcy_2d",
+      "variant": "mamba",
+      "parameters": 691025,
+      "real_scalar_parameters": 691025,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 1,
+      "output_channels": 1,
+      "epochs": 500,
+      "batch_size": 20
+    },
+    {
+      "dataset": "cns2d_mach01_random",
+      "variant": "sfo",
+      "parameters": 400272,
+      "real_scalar_parameters": 400272,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256,
+        256
+      ],
+      "input_channels": 4,
+      "output_channels": 80,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "cns2d_mach01_random",
+      "variant": "fno",
+      "parameters": 475628,
+      "real_scalar_parameters": 936428,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256,
+        256
+      ],
+      "input_channels": 4,
+      "output_channels": 80,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "cns2d_mach01_random",
+      "variant": "svdno",
+      "parameters": 480276,
+      "real_scalar_parameters": 480276,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256,
+        256
+      ],
+      "input_channels": 4,
+      "output_channels": 80,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "cns2d_mach01_random",
+      "variant": "mamba",
+      "parameters": 696448,
+      "real_scalar_parameters": 696448,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        256,
+        256
+      ],
+      "input_channels": 4,
+      "output_channels": 80,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "reaction_diffusion_2d",
+      "variant": "sfo",
+      "parameters": 407926,
+      "real_scalar_parameters": 407926,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 20,
+      "output_channels": 182,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "reaction_diffusion_2d",
+      "variant": "fno",
+      "parameters": 489106,
+      "real_scalar_parameters": 949906,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 20,
+      "output_channels": 182,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "reaction_diffusion_2d",
+      "variant": "svdno",
+      "parameters": 524666,
+      "real_scalar_parameters": 524666,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 20,
+      "output_channels": 182,
+      "epochs": 500,
+      "batch_size": 1
+    },
+    {
+      "dataset": "reaction_diffusion_2d",
+      "variant": "mamba",
+      "parameters": 704614,
+      "real_scalar_parameters": 704614,
+      "unused_declared_real_scalars": 0,
+      "shape": [
+        128,
+        128
+      ],
+      "input_channels": 20,
+      "output_channels": 182,
+      "epochs": 500,
+      "batch_size": 1
+    }
+  ]
+}

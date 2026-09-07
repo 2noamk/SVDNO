@@ -276,7 +276,7 @@ def read_darcy2d_data(data_path="/u/noamkoren/SVDNO/data/darcy/2D_DarcyFlow_beta
     train_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_train, y_train),
                                                batch_size=batch_size, shuffle=True)
     test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test),
-                                              batch_size=batch_size, shuffle=False, drop_last=True)
+                                              batch_size=batch_size, shuffle=False, drop_last=False)
 
     return x_train, x_test, y_test, train_loader, test_loader
 
@@ -325,7 +325,7 @@ def read_dr_data(file_path="/u/noamkoren/SVDNO/data/df/ReacDiff_Nu0.5_Rho1.0.hdf
     train_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_train, y_train),
                               batch_size=batch_size, shuffle=True)
     test_loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x_test, y_test),
-                             batch_size=batch_size, shuffle=False, drop_last=True)
+                             batch_size=batch_size, shuffle=False, drop_last=False)
 
     return x_train, x_test, y_test, train_loader, test_loader
 
@@ -364,7 +364,7 @@ def read_ds_data(
                 print(f"[WARNING] skipping {seed}: {e}")
 
     # Stack all samples
-    data = torch.stack(data_list).squeeze()   # [n, x, t]
+    data = torch.stack(data_list).squeeze(-1)   # [n, x, t]
     total_samples = data.shape[0]
     split_idx = int(total_samples * (1 - test_ratio))
 
@@ -377,7 +377,7 @@ def read_ds_data(
     y_test = y_all[split_idx:]
 
     train_loader = DataLoader(TensorDataset(x_train, y_train), batch_size=batch_size, shuffle=True)
-    test_loader = DataLoader(TensorDataset(x_test, y_test), batch_size=batch_size, shuffle=False, drop_last=True)
+    test_loader = DataLoader(TensorDataset(x_test, y_test), batch_size=batch_size, shuffle=False, drop_last=False)
 
     return x_train, x_test, y_test, train_loader, test_loader
 
@@ -448,7 +448,7 @@ def read_single_data(
         x_all = data[:, :, :initial_step, :].squeeze(-1)   # [n, x, initial_step, 1]
     else:
         x_all = data[:, :, :, :initial_step, :].squeeze(-1)   # [n, x, y, initial_step, 1]
-    y_all = data.squeeze()  # [n, x, t]
+    y_all = data.squeeze(-1)  # [n, x, t]
 
     x_train = x_all[:split_idx]
     y_train = y_all[:split_idx]
@@ -458,7 +458,7 @@ def read_single_data(
     train_loader = DataLoader(TensorDataset(x_train, y_train),
                               batch_size=batch_size, shuffle=True)
     test_loader = DataLoader(TensorDataset(x_test, y_test),
-                             batch_size=batch_size, shuffle=False, drop_last=True)
+                             batch_size=batch_size, shuffle=False, drop_last=False)
 
     return x_train, x_test, y_test, train_loader, test_loader
 
@@ -555,7 +555,7 @@ def read_single_data_one_step(
     train_loader = DataLoader(TensorDataset(x_train, y_train),
                               batch_size=batch_size, shuffle=True)
     test_loader = DataLoader(TensorDataset(x_test, y_test),
-                             batch_size=batch_size, shuffle=False, drop_last=True)
+                             batch_size=batch_size, shuffle=False, drop_last=False)
 
     return x_train, x_test, y_test, train_loader, test_loader
 
@@ -840,7 +840,7 @@ def get_syntatic_stu_data(num_samples=1000, n=256, alpha=0.5, train_ratio=0.8, b
         train_loader = DataLoader(TensorDataset(A_train, U_train),
                                   batch_size=batch_size, shuffle=True)
         test_loader = DataLoader(TensorDataset(A_test, U_test),
-                                 batch_size=batch_size, shuffle=False, drop_last=True)
+                                 batch_size=batch_size, shuffle=False, drop_last=False)
         return train_loader, test_loader
 
     A, U = create_data(num_samples=num_samples, n=n, alpha=alpha)

@@ -1,0 +1,470 @@
+[
+  {
+    "name": "1D_Advection_Sols_beta0.1.hdf5",
+    "bytes": 8232966952,
+    "datasets": {
+      "t-coordinate": {
+        "shape": [
+          202
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 2.009999990463257
+      },
+      "tensor": {
+        "shape": [
+          10000,
+          201,
+          1024
+        ],
+        "dtype": "float32"
+      },
+      "x-coordinate": {
+        "shape": [
+          1024
+        ],
+        "dtype": "float32",
+        "first": 0.00048828125,
+        "last": 0.99951171875
+      }
+    },
+    "trajectory_groups": 0
+  },
+  {
+    "name": "1D_Allen-Cahn_0.0001_5.hdf5",
+    "bytes": 4136966548,
+    "datasets": {
+      "t-coordinate": {
+        "shape": [
+          101
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 1.0
+      },
+      "tensor": {
+        "shape": [
+          10000,
+          101,
+          1024
+        ],
+        "dtype": "float32"
+      },
+      "x-coordinate": {
+        "shape": [
+          1024
+        ],
+        "dtype": "float32",
+        "first": -1.0,
+        "last": 1.0
+      }
+    },
+    "trajectory_groups": 0
+  },
+  {
+    "name": "1D_Burgers_Sols_Nu0.001.hdf5",
+    "bytes": 8232968312,
+    "datasets": {
+      "t-coordinate": {
+        "shape": [
+          202
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 2.009999990463257
+      },
+      "tensor": {
+        "shape": [
+          10000,
+          201,
+          1024
+        ],
+        "dtype": "float32"
+      },
+      "x-coordinate": {
+        "shape": [
+          1024
+        ],
+        "dtype": "float32",
+        "first": 0.00048828125,
+        "last": 0.99951171875
+      }
+    },
+    "trajectory_groups": 0
+  },
+  {
+    "name": "1D_Cahn-Hilliard_10e-6_0.01.hdf5",
+    "bytes": 4136966548,
+    "datasets": {
+      "t-coordinate": {
+        "shape": [
+          101
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 1.0
+      },
+      "tensor": {
+        "shape": [
+          10000,
+          101,
+          1024
+        ],
+        "dtype": "float32"
+      },
+      "x-coordinate": {
+        "shape": [
+          1024
+        ],
+        "dtype": "float32",
+        "first": -1.0,
+        "last": 1.0
+      }
+    },
+    "trajectory_groups": 0
+  },
+  {
+    "name": "1D_diff-sorp_NA_NA.h5",
+    "bytes": 4217044280,
+    "datasets": {
+      "data": {
+        "shape": [
+          101,
+          1024,
+          1
+        ],
+        "dtype": "float32"
+      },
+      "grid/t": {
+        "shape": [
+          101
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 500.0
+      },
+      "grid/x": {
+        "shape": [
+          1024
+        ],
+        "dtype": "float32",
+        "first": 0.00048828125,
+        "last": 0.99951171875
+      }
+    },
+    "trajectory_groups": 10000
+  },
+  {
+    "name": "2D_Allen-Cahn_0.0001_1.hdf5",
+    "bytes": 6619206036,
+    "datasets": {
+      "t-coordinate": {
+        "shape": [
+          101
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 1.0
+      },
+      "tensor": {
+        "shape": [
+          1000,
+          101,
+          128,
+          128
+        ],
+        "dtype": "float32"
+      },
+      "x-coordinate": {
+        "shape": [
+          128
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 1.0
+      },
+      "y-coordinate": {
+        "shape": [
+          128
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 1.0
+      }
+    },
+    "trajectory_groups": 0
+  },
+  {
+    "name": "2D_CFD_Rand_M0.1_Eta1e-08_Zeta1e-08_periodic_512_Train.hdf5",
+    "bytes": 88080392280,
+    "datasets": {
+      "Vx": {
+        "shape": [
+          1000,
+          21,
+          512,
+          512
+        ],
+        "dtype": "float32"
+      },
+      "Vy": {
+        "shape": [
+          1000,
+          21,
+          512,
+          512
+        ],
+        "dtype": "float32"
+      },
+      "density": {
+        "shape": [
+          1000,
+          21,
+          512,
+          512
+        ],
+        "dtype": "float32"
+      },
+      "pressure": {
+        "shape": [
+          1000,
+          21,
+          512,
+          512
+        ],
+        "dtype": "float32"
+      },
+      "t-coordinate": {
+        "shape": [
+          22
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 1.0500000715255737
+      },
+      "x-coordinate": {
+        "shape": [
+          512
+        ],
+        "dtype": "float32",
+        "first": 0.0009765625,
+        "last": 0.9990234375
+      },
+      "y-coordinate": {
+        "shape": [
+          512
+        ],
+        "dtype": "float32",
+        "first": 0.0009765625,
+        "last": 0.9990234375
+      }
+    },
+    "trajectory_groups": 0
+  },
+  {
+    "name": "2D_DarcyFlow_beta1.0_Train.hdf5",
+    "bytes": 1310724488,
+    "datasets": {
+      "nu": {
+        "shape": [
+          10000,
+          128,
+          128
+        ],
+        "dtype": "float32"
+      },
+      "tensor": {
+        "shape": [
+          10000,
+          1,
+          128,
+          128
+        ],
+        "dtype": "float32"
+      },
+      "x-coordinate": {
+        "shape": [
+          128
+        ],
+        "dtype": "float32",
+        "first": 0.00390625,
+        "last": 0.99609375
+      },
+      "y-coordinate": {
+        "shape": [
+          128
+        ],
+        "dtype": "float32",
+        "first": 0.00390625,
+        "last": 0.99609375
+      }
+    },
+    "trajectory_groups": 0
+  },
+  {
+    "name": "2D_diff-react_NA_NA.h5",
+    "bytes": 13243560688,
+    "datasets": {
+      "data": {
+        "shape": [
+          101,
+          128,
+          128,
+          2
+        ],
+        "dtype": "float32"
+      },
+      "grid/t": {
+        "shape": [
+          101
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 5.0
+      },
+      "grid/x": {
+        "shape": [
+          128
+        ],
+        "dtype": "float32",
+        "first": -0.994140625,
+        "last": 0.990234375
+      },
+      "grid/y": {
+        "shape": [
+          128
+        ],
+        "dtype": "float32",
+        "first": -0.994140625,
+        "last": 0.990234375
+      }
+    },
+    "trajectory_groups": 1000
+  },
+  {
+    "name": "2D_rdb_NA_NA.h5",
+    "bytes": 6626098972,
+    "datasets": {
+      "data": {
+        "shape": [
+          101,
+          128,
+          128,
+          1
+        ],
+        "dtype": "float32"
+      },
+      "grid/t": {
+        "shape": [
+          101
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 1.0
+      },
+      "grid/x": {
+        "shape": [
+          128
+        ],
+        "dtype": "float32",
+        "first": -2.48046875,
+        "last": 2.48046875
+      },
+      "grid/y": {
+        "shape": [
+          128
+        ],
+        "dtype": "float32",
+        "first": -2.48046875,
+        "last": 2.48046875
+      }
+    },
+    "trajectory_groups": 1000
+  },
+  {
+    "name": "3D_Maxwell_10_1.h5",
+    "bytes": 6295696144,
+    "datasets": {
+      "data": {
+        "shape": [
+          8,
+          32,
+          32,
+          32,
+          6
+        ],
+        "dtype": "float32"
+      },
+      "global_maximums": {
+        "shape": [
+          6
+        ],
+        "dtype": "float32"
+      },
+      "grid/t": {
+        "shape": [
+          8
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 1.6682530736607942e-13
+      },
+      "grid/x": {
+        "shape": [
+          32
+        ],
+        "dtype": "float32",
+        "first": 2.499999993688107e-07,
+        "last": 1.5749999874969944e-05
+      },
+      "grid/y": {
+        "shape": [
+          32
+        ],
+        "dtype": "float32",
+        "first": 2.499999993688107e-07,
+        "last": 1.5749999874969944e-05
+      },
+      "grid/z": {
+        "shape": [
+          32
+        ],
+        "dtype": "float32",
+        "first": 2.499999993688107e-07,
+        "last": 1.5749999874969944e-05
+      }
+    },
+    "trajectory_groups": 1000
+  },
+  {
+    "name": "ReacDiff_Nu0.5_Rho1.0.hdf5",
+    "bytes": 4136968376,
+    "datasets": {
+      "t-coordinate": {
+        "shape": [
+          102
+        ],
+        "dtype": "float32",
+        "first": 0.0,
+        "last": 1.0099999904632568
+      },
+      "tensor": {
+        "shape": [
+          10000,
+          101,
+          1024
+        ],
+        "dtype": "float32"
+      },
+      "x-coordinate": {
+        "shape": [
+          1024
+        ],
+        "dtype": "float32",
+        "first": 0.00048828125,
+        "last": 0.99951171875
+      }
+    },
+    "trajectory_groups": 0
+  }
+]

@@ -23,7 +23,8 @@ import numpy as np
 import torch
 
 # Make sure your repo root is on the path
-sys.path.append("/u/noamkoren/SVDNO/")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from read_data import read_mult_data
 from train_model import build_and_train_model
@@ -133,7 +134,7 @@ def get_args():
         "--loss_type",
         type=str,
         default="l2",
-        choices=["l2", "l1"],
+        choices=["l2", "mse"],
         help="Loss to use inside train_and_test (same as SVD code).",
     )
 

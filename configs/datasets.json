@@ -1,0 +1,107 @@
+{
+  "retrieved": "2026-09-05",
+  "pdebench_doi": "10.18419/darus-2986",
+  "pdebench_dataset_version": 8,
+  "pdebench_catalog_commit": "4ff3e3a4aa1561721b5571fa3a048a0a463e0568",
+  "datasets": {
+    "diffusion_reaction": {
+      "provider": "PDEBench",
+      "filename": "ReacDiff_Nu0.5_Rho1.0.hdf5",
+      "url": "https://darus.uni-stuttgart.de/api/access/datafile/133177",
+      "md5": "69a429239778d529cd419ed5888ea835",
+      "bytes": 4136968376,
+      "source": "https://doi.org/10.18419/darus-2986",
+      "verified": "Catalog and DaRUS metadata agree; actual data bytes not downloaded locally"
+    },
+    "diffusion_sorption": {
+      "provider": "PDEBench",
+      "filename": "1D_diff-sorp_NA_NA.h5",
+      "url": "https://darus.uni-stuttgart.de/api/access/datafile/133020",
+      "md5": "9d466d1213065619d087319e16d9a938",
+      "bytes": 4217044280,
+      "source": "https://doi.org/10.18419/darus-2986",
+      "verified": "Catalog and DaRUS metadata agree; actual data bytes not downloaded locally"
+    },
+    "shallow_water": {
+      "provider": "PDEBench",
+      "filename": "2D_rdb_NA_NA.h5",
+      "url": "https://darus.uni-stuttgart.de/api/access/datafile/133021",
+      "md5": "75d838c47aa410694bdc912ea7f22282",
+      "bytes": 6626098972,
+      "source": "https://doi.org/10.18419/darus-2986",
+      "verified": "Catalog and DaRUS metadata agree; actual data bytes not downloaded locally"
+    },
+    "cns2d_mach1_turbulent": {
+      "provider": "PDEBench",
+      "filename": "2D_CFD_Turb_M1.0_Eta1e-08_Zeta1e-08_periodic_512_Train.hdf5",
+      "url": "https://darus.uni-stuttgart.de/api/access/datafile/164686",
+      "md5": "3f2c7376cde5fb072db0f9814f1c6992",
+      "bytes": 88080392528,
+      "source": "https://doi.org/10.18419/darus-2986",
+      "verified": "Catalog and DaRUS metadata agree; actual data bytes not downloaded locally"
+    },
+    "cns3d_mach1_turbulent": {
+      "provider": "PDEBench",
+      "filename": "3D_CFD_Turb_M1.0_Eta1e-08_Zeta1e-08_periodic_Train.hdf5",
+      "url": "https://darus.uni-stuttgart.de/api/access/datafile/164694",
+      "md5": "4f0eacaec5ff000bbd9a31026ea207b8",
+      "bytes": 66060295248,
+      "source": "https://doi.org/10.18419/darus-2986",
+      "verified": "Catalog and DaRUS metadata agree; actual data bytes not downloaded locally"
+    },
+    "allen_cahn": {
+      "provider": "PDENNEval",
+      "filename": "1D_Allen-Cahn_0.0001_5.hdf5",
+      "source": "https://github.com/Sysuzqs/PDENNEval",
+      "landing_page": "https://drive.google.com/file/d/10Ee3EqcZyAE0s1Q_rO5XbrRwYZDYKf-o/view",
+      "verified": "Official repository link verified. Local archive member name, source hash and historical preprocessing remain to be inspected."
+    },
+    "cahn_hilliard": {
+      "provider": "PDENNEval",
+      "filename": "ch.hdf5",
+      "source": "https://github.com/Sysuzqs/PDENNEval",
+      "landing_page": "https://drive.google.com/file/d/10D25VbDAnYtEOxSO18pw_o_BteBn5MnB/view",
+      "verified": "Official repository link verified. Local archive member name, source hash and historical preprocessing remain to be inspected."
+    },
+    "shear_flow": {
+      "provider": "The Well",
+      "huggingface_repository": "polymathic-ai/shear_flow",
+      "revision": "fc867f856f306905cf94c1f5df978cc518a2048c",
+      "source": "https://huggingface.co/datasets/polymathic-ai/shear_flow",
+      "license": "CC-BY-4.0",
+      "splits": [
+        "train",
+        "valid",
+        "test"
+      ],
+      "verified": "Pinned repository metadata only. Card says 128x256; bundled YAML says 256x512. YAML lists Rayleigh where physics/card says Reynolds. Actual HDF5 inspection required."
+    },
+    "cns2d_mach01_random": {
+      "provider": "PDEBench",
+      "filename": "2D_CFD_Rand_M0.1_Eta1e-08_Zeta1e-08_periodic_512_Train.hdf5",
+      "url": "https://darus.uni-stuttgart.de/api/access/datafile/164689",
+      "md5": "ae2552864d0856f58dc74132a2f95d20",
+      "bytes": 88080392280,
+      "source": "https://doi.org/10.18419/darus-2986",
+      "verified": "Official DaRUS metadata retained; existing DELLA bytes checked by the separate preparation job, recorded in docs/DELLA_SWEEP.md."
+    },
+    "reaction_diffusion_2d": {
+      "provider": "PDEBench",
+      "filename": "2D_diff-react_NA_NA.h5",
+      "url": "https://darus.uni-stuttgart.de/api/access/datafile/133017",
+      "md5": "b8d0b86064193195ddc30c33be5dc949",
+      "bytes": 13243560688,
+      "source": "https://doi.org/10.18419/darus-2986",
+      "verified": "Official DaRUS metadata retained; existing DELLA bytes checked by the separate preparation job, recorded in docs/DELLA_SWEEP.md."
+    },
+    "darcy_2d": {
+      "provider": "PDEBench",
+      "filename": "2D_DarcyFlow_beta1.0_Train.hdf5",
+      "url": "https://darus.uni-stuttgart.de/api/access/datafile/133219",
+      "md5": "81694ed31306ff2e5f6b76349b0b4389",
+      "bytes": 1310724488,
+      "source": "https://doi.org/10.18419/darus-2986",
+      "verified": "Official DaRUS metadata retained; existing DELLA bytes checked by the separate preparation job, recorded in docs/DELLA_SWEEP.md."
+    }
+  }
+}

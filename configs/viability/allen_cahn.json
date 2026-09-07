@@ -1,0 +1,95 @@
+{
+  "name": "allen_cahn",
+  "status": "Full-epoch one-seed viability screen; not a final statistical comparison.",
+  "seeds": [
+    0
+  ],
+  "data": {
+    "layout": "tensor",
+    "target_shape": [
+      256
+    ],
+    "variables": 1,
+    "spatial_reduction": "stride",
+    "input_frames": 1,
+    "include_initial_target": true,
+    "time_selection": {
+      "count": 101
+    },
+    "expected_output_frames": 101
+  },
+  "domain": {
+    "lengths": [
+      2.0
+    ],
+    "boundaries": [
+      "periodic"
+    ]
+  },
+  "split": {
+    "policy": "paper_holdout"
+  },
+  "normalization": "none",
+  "deterministic": true,
+  "model": {
+    "rank": 16,
+    "width": 64,
+    "depth": 4,
+    "rate_min": 0.25,
+    "rate_max": 1024.0,
+    "directional_pairs": 2,
+    "quadrature": 64,
+    "chunk_size": 20,
+    "recompute": false,
+    "lift_norm": "group",
+    "bank_mode": "dyadic",
+    "contraction": "mix_before"
+  },
+  "training": {
+    "epochs": 500,
+    "batch_size": 50,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "step_size": 100,
+    "gamma": 0.5,
+    "loss_reduction": "sum"
+  },
+  "fno": {
+    "width": 64,
+    "modes": 16
+  },
+  "protocol_notes": [
+    "2026-09-06 first objective: screen full deep SFO against FNO, SVD-NO and original MambaGalerkin; one seed, full configured epochs. No U-Net, shear, Maxwell or 3D.",
+    "SFO rank/width/depth follow the SFO manuscript where specified. Revised filter bank retained. CH stays at the approved 256 points.",
+    "FNO restored to supplied drivers: 1D width64 modes16; 2D width20 modes12. For 101 outputs these reproduce manuscript tensor-entry counts 300325 and 478277. Complex weights also reported as two real degrees of freedom.",
+    "SVD-NO uses published Table 1 settings for AC/DR1D/DS/SW/Darcy; depth4 follows that paper. CH uses supplied svd1d_ch.py defaults. Coupled RD2D and CFD use a moderate-size fallback. Full rank matrices from the published code retained, not silently replaced by diagonal ones.",
+    "MNO keeps the original mamba branch, bidirectional scan, residual feedforward and spectral decoder. Local source defaults do not match SFO manuscript parameter counts; use documented moderate-size fallback, not a claimed reproduction of that historical column.",
+    "Same inputs, outputs, split, normalization and supervised objective across methods. SVD retains its auxiliary orthogonality loss; MNO retains gradient clipping. Common Adam/StepLR and epoch/batch settings retain the existing screening protocol.",
+    "Original five tasks retain paper_holdout validation-only screening. Darcy/CFD/RD2D retain fixed seed2026 train/validation/test splits. Do not call old holdout validation an independent test.",
+    "RD2D uses frames0:10 as input and10:101 as target. CFD and RD2D use training-standardized MSE and validation selection to balance fields; physical and per-field relativeL2 remain reported.",
+    "Fresh checkpoints in a new workspace. Previous scores/checkpoints are not overwritten or resumed under changed configurations."
+  ],
+  "source_id": "allen_cahn",
+  "svdno": {
+    "rank": 8,
+    "width": 128,
+    "hidden": 32,
+    "hidden_layers": 4,
+    "singular_net": "lstm",
+    "depth": 4,
+    "orthogonality_weight": 1.0
+  },
+  "mamba": {
+    "width": 80,
+    "depth": 4,
+    "decoder_width": 16,
+    "decoder_depth": 2,
+    "modes": 16,
+    "state_size": 16
+  },
+  "training_by_variant": {
+    "mamba": {
+      "grad_clip": 0.99
+    }
+  }
+}

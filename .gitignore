@@ -1,5 +1,8 @@
 *.npy
 *.pyc
+.DS_Store
+.env
+.env.*
 
 /home/noam.koren/multiTS/PDE/neural_operator/MNO/models/
 /home/noam.koren/multiTS/PDE/neural_operator/MNO/models_old/
@@ -19,3 +22,9 @@
 *.tar.gz
 *.pt
 /u/noamkoren/SVDNO/data
+.venv/
+.pytest_cache/
+__pycache__/
+basis_cache/
+runs/
+*.egg-info/

@@ -1,5 +1,6 @@
 import os
 import sys
+from pathlib import Path
 import time
 import torch
 import scipy.io
@@ -15,7 +16,6 @@ from stu3d_mlp_vars import STU3d
 
 from timeit import default_timer
 
-sys.path.append('/home/noam.koren/multiTS/PDE/neural_operator/svd_op/')
 from utils import LpLoss, MaxError
 
 def export_hilbert_coeffs(model):
@@ -26,12 +26,13 @@ def export_hilbert_coeffs(model):
     return coeffs
 
 def set_excel_path(data_name, model_name='svd', mno=False, no_orth=False):
+    result_root = Path(__file__).resolve().parent / 'results'
     if mno:
-        excel_path = f"/u/noamkoren/SVDNO/results/{data_name}_mno_log.xlsx"
+        excel_path = str(result_root / f"{data_name}_mno_log.xlsx")
     elif no_orth:
-        excel_path = f"/u/noamkoren/SVDNO/results/{data_name}_no_orth_log.xlsx"
+        excel_path = str(result_root / f"{data_name}_no_orth_log.xlsx")
     else:
-        excel_path = f"/u/noamkoren/SVDNO/results/{data_name}_{model_name}_log.xlsx"
+        excel_path = str(result_root / f"{data_name}_{model_name}_log.xlsx")
     return excel_path
         
 def already_ran(
@@ -196,6 +197,8 @@ def train_and_test(model, train_loader, test_loader,
     else: orn_loss_weight = 1.0
         
     
+    if loss_type not in ('l2', 'mse'):
+        raise ValueError('Supported losses are l2 and mse; unsupported losses must not silently skip backward')
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=gamma)
 
@@ -304,7 +307,7 @@ def train_and_test(model, train_loader, test_loader,
                 batch_size = y.shape[0]
                 
                 model_output = model(x)
-                if len(model_output) == 3:
+                if isinstance(model_output, (list, tuple)) and len(model_output) == 3:
                     orn_loss = True
                     out, gramm_phi, gramm_psi = model_output  
                 else: 
@@ -365,9 +368,8 @@ def train_and_test(model, train_loader, test_loader,
                     pred3 = out
                     tgt3  = y
 
-                metrics = boundary_interior_l2_rel(pred3, tgt3, myloss)
-                # accumulate metrics["l2_rel_boundary"] etc with bs-weighting
                 if boundary_loss:
+                    metrics = boundary_interior_l2_rel(pred3, tgt3, myloss, b=max(1, int(min(pred3.shape[1:-1]) * .1)))
                     test_boundary_loss += metrics["l2_rel_boundary"] 
                     test_interior_loss += metrics["l2_rel_interior"]    
 
@@ -559,4 +561,4 @@ def grid_search_tune_model(data_name, model_class, x_test, y_test, train_loader,
                             epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, step_size=step_size, 
                             gamma=gamma, grid_size=grid_size, in_channel=in_channel, grid_range=grid_range, in_dim=in_dim, out_dim=out_dim, device=device,
                             loss_type=loss_type, y_normalizer=y_normalizer, random_seed=random_seed)
-                    return 
+                    return

@@ -1,0 +1,40 @@
+{
+  "status": "passed",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "torch": "2.6.0+cu126",
+  "selective_scan_reference_forward_backward": "passed",
+  "driver_checks": [
+    {
+      "dimension": 1,
+      "shape": [
+        32
+      ],
+      "losses": [
+        0.8797141909599304,
+        0.8754061460494995,
+        0.8712055087089539,
+        0.8669118881225586,
+        0.8623595237731934,
+        0.8574023246765137
+      ],
+      "reference_output_and_gradients": "passed"
+    },
+    {
+      "dimension": 2,
+      "shape": [
+        32,
+        32
+      ],
+      "losses": [
+        1.0568439960479736,
+        1.0544419288635254,
+        1.0519239902496338,
+        1.0492266416549683,
+        1.0462764501571655,
+        1.0429900884628296
+      ],
+      "reference_output_and_gradients": "passed"
+    }
+  ],
+  "purpose": "Numerical/model integration verification, not PDE accuracy evidence"
+}

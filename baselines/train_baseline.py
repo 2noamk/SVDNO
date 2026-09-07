@@ -11,18 +11,18 @@ import h5py
 from timeit import default_timer
 import pandas as pd
 from openpyxl import load_workbook
-sys.path.append('/u/noamkoren/SVDNO/')
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils import LpLoss, MaxError
 from utils import MatReader, UnitGaussianNormalizer
-sys.path.append('/u/noamkoren/SVDNO/baselines/fno/')
-from pino_loss import pde_loss
+from baselines.fno.pino_loss import pde_loss
 
 
 
 def train_and_test_grid(model, train_loader, test_loader, 
                    ntrain, ntest, epochs, batch_size, in_channels,
                    learning_rate, step_size, gamma, grid_size, out_dim=0, num_vars=0, add_grid=True,
-                   loss_type='l2', pino=False, scenario="", reduced_resolution=1, reduced_resolution_t=4, device='cuda'):
+                   loss_type='l2', pino=False, scenario="", reduced_resolution=1, reduced_resolution_t=4, device='cuda', physical_dx=None, physical_dt=None):
     
 
         
@@ -30,6 +30,10 @@ def train_and_test_grid(model, train_loader, test_loader,
     # optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-6)    
     # scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=iterations)
     
+    if loss_type not in ('l2', 'mse'):
+        raise ValueError('Supported losses are l2 and mse')
+    if pino and (physical_dx is None or physical_dt is None):
+        raise ValueError('PINO requires physical_dx and physical_dt from data coordinates, not downsampling factors')
     model = model.to(device)
     
     
@@ -71,10 +75,10 @@ def train_and_test_grid(model, train_loader, test_loader,
                 elif in_channels in [3, 4]:
                     batchsize, size_x, size_y = x.shape[0], x.shape[1], x.shape[2]
                 
-                    gridx = torch.linspace(0, 3, size_x, dtype=torch.float32)
+                    gridx = torch.linspace(0, 1, size_x, dtype=torch.float32)
                     gridx = gridx.reshape(1, size_x, 1, 1).repeat(batchsize, 1, size_y, 1)
 
-                    gridy = torch.linspace(0, 3, size_y, dtype=torch.float32)
+                    gridy = torch.linspace(0, 1, size_y, dtype=torch.float32)
                     gridy = gridy.reshape(1, 1, size_y, 1).repeat(batchsize, size_x, 1, 1)
 
                     grid = torch.cat((gridx, gridy), dim=-1).to(x.device)
@@ -140,7 +144,7 @@ def train_and_test_grid(model, train_loader, test_loader,
             l2 = myloss(out.reshape(bs, -1), y.reshape(bs, -1))
 
             if pino:
-                ic_loss, f_loss = pde_loss(out, x, y, scenario, reduced_resolution, reduced_resolution_t, grid)
+                ic_loss, f_loss = pde_loss(out, x, y, scenario, physical_dx, physical_dt, grid)
                 l2 = 10.0*l2 + 2.0*ic_loss +1.0*f_loss
                 
             if loss_type == 'l2':
@@ -167,7 +171,7 @@ def train_and_test_grid(model, train_loader, test_loader,
                 batch_size = y.shape[0]
  
                 if add_grid:
-                    if in_channels == 2:
+                    if in_channels in (1, 2):
                         batchsize, size_x = x.shape[0], x.shape[1]
                         gridx = torch.tensor(np.linspace(0, 1, size_x), dtype=torch.float)
                         grid = gridx.reshape(1, size_x, 1).repeat([batchsize, 1, 1]).to(x.device)
