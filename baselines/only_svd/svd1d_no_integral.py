@@ -1,0 +1,289 @@
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import matplotlib.pyplot as plt
+
+
+from torch.nn.parameter import Parameter
+from timeit import default_timer
+
+
+import sys
+sys.path.append('/u/noamkoren/SVDNO/')
+
+"""The MLP class, returns the eigenfunctions"""
+class LSTM1D(nn.Module):
+    """
+    Generates eigenfunctions with an LSTM backbone instead of an MLP.
+
+    Parameters
+    ----------
+    in_channel : int
+        Dimensionality of each time-step (was `in_channel` in the MLP).
+    hidden_size : int
+        Number of hidden units in each LSTM layer (was `H`).
+    num_layers : int
+        How many stacked LSTM layers to use (was `N_H`).
+    lifting_dim : int
+        Output width per eigenfunction (kept from the original code).
+    num_eigenfunc : int
+        Number of eigenfunctions to generate (kept from the original code).
+    """
+    def __init__(self,
+                 in_channel, 
+                 lifting_dim, 
+                 num_eigenfunc, 
+                 H,
+                 N_H):
+        super().__init__()
+
+        self.lstm = nn.LSTM(
+            input_size=in_channel,
+            hidden_size=H,
+            num_layers=N_H,
+            batch_first=True  # shape = (B, T, F)
+        )
+
+        self.out_layer = nn.Linear(
+            H,
+            lifting_dim * num_eigenfunc
+        )
+
+        self.lifting_dim = lifting_dim
+        self.num_eigenfunc = num_eigenfunc
+
+        self.mu    = nn.Parameter(torch.tensor(0.0))
+        self.sigma = nn.Parameter(torch.tensor(1.0))
+    def forward(self, x):
+        # x = batch_size, grid_size, in_channel
+        # input layer + nonlinearity
+        ax = x[...,1]
+        # Process input as a sequence (e.g., time or space steps)
+        x, _ = self.lstm(x)  # x: (batch, grid_size, H)
+
+        # Project each timestep to output
+        output_linear = self.out_layer(x)  # (batch, grid_size, lifting_dim * num_eigenfun
+                
+        singular_functions = output_linear.view(
+            output_linear.shape[0],  # batch_size
+            output_linear.shape[1],  # grid_size
+            self.lifting_dim,
+            self.num_eigenfunc)      # → (b, n, d, l)
+        
+        # Permute to (B, lifting_dim, num_eigenfunc, N) 
+        singular_functions = singular_functions.permute(0, 2, 3, 1)
+
+        # Apply Gaussian weighting along ax, the spatial axis
+        ax_tens = torch.einsum('bn,bdln->bdln', ax, torch.ones_like(singular_functions))
+        singular_functions = singular_functions * torch.exp(-torch.square((ax_tens - self.mu) / self.sigma))
+
+        return singular_functions, torch.abs(self.sigma), self.mu
+
+class MLP1D(nn.Module):
+    def __init__(self, 
+                 in_channel, 
+                 lifting_dim, 
+                 num_eigenfunc, 
+                 H,
+                 N_H):
+        """
+        The MLP generating the eigenfunctions. Has several hyperparameters:
+        in_channel    - input dimensionality
+        num_eigenfunc   - output dimensionality (i.e. number of eigenfunctions)
+        H       - hidden layer dimensionality
+        N_H     - number of hidden layers
+        """
+        super(MLP1D, self).__init__()
+
+        # input layer
+        self.in_layer = nn.Linear(in_channel,H)
+
+        # hidden layer
+        self.hidden = nn.ModuleList()
+        for k in range(N_H):
+            self.hidden.append(nn.Linear(H, H))
+
+        # Output layer
+        self.out_layer = nn.Linear(H, lifting_dim * num_eigenfunc)
+        self.lifting_dim = lifting_dim
+        self.num_eigenfunc = num_eigenfunc
+
+
+        # the gaussian parameters:
+        # offset (average)
+        self.mu = torch.nn.Parameter(torch.tensor(0.))
+        # Standard deviation
+        self.sigma = torch.nn.Parameter(torch.tensor(1.))
+        
+    def forward(self, x):
+        "Feedforward, nonlinearity is sinusoid"
+        # x = batch_size, grid_size, in_channel
+        # input layer + nonlinearity
+        ax = x[...,1]
+        # ax = batch_size, grid_size -> has grid values
+        # print(x)
+        x = self.in_layer(x)
+        # x = batch_size, grid_size, H
+        # hidden layers + nonlinearity
+        for layer in self.hidden:
+            x = torch.sin(2 * np.pi * layer(x))
+
+        # output layer
+        output_linear = self.out_layer(x)
+        # output_linear = batch_size, grid_size, lifting_dim * num_eigenfunc
+        
+        singular_functions = output_linear.view(
+            output_linear.shape[0],  # batch_size
+            output_linear.shape[1],  # grid_size
+            self.lifting_dim,
+            self.num_eigenfunc)      # → (b, n, d, l)
+        
+        singular_functions = singular_functions.permute(0, 2, 3, 1) # → (b, d, l, n)
+        
+        # We tack on a Gaussian in the a(x) direction to ensure
+        # that the integral over the domain converges.
+        # i.e; when multiplying the functions phi(ax) by exp(-((ax-mu)/sigma)^2),
+        # we ensure that as the grid ax->inf phi(ax) wont be able to go to inf since exp(-((ax-mu)/sigma)^2)->0 
+        # and exp move faster than sin(2pi * layer(x))
+        # the mu and sigma represent were the functions will be more exprassive (exp(0)=1), 
+        # and as they deviate from mu, there value will go to 0.
+        ax_tens = torch.einsum('bn,bdln->bdln', ax, torch.ones_like(singular_functions))
+        singular_functions = singular_functions * torch.exp( - torch.square((ax_tens-self.mu)/self.sigma))
+        # singular_functions = (b=batch_size, d=lifting_dim, l=num_eigenfunc, n=grid_size)
+        return singular_functions, torch.abs(self.sigma), self.mu
+
+def compute_gram_matrix_1d(phi, x_grid):
+    """
+    phi: Tensor of shape (b, d, l, n)
+    x_grid: Tensor of shape (n,) — fixed integration grid
+    Returns: Gram matrix of shape (b, l, l)
+    """
+    # Step 1: Compute inner products over (d, n)
+    phi_inner = torch.einsum('bdln,bdmn->blmn', phi, phi)  # shape: (b, l, l, n)
+
+    # Step 2: Broadcast fixed x_grid
+    # (n,) → (1, 1, 1, n) → repeat to (b, l, l, n)
+    integration_domain = x_grid[None, None, None, :].repeat(phi.shape[0], phi_inner.shape[1], phi_inner.shape[2], 1)
+
+    # Step 3: Integrate over n (grid size)
+    gram_matrix = torch.trapz(phi_inner, integration_domain, dim=-1)  # shape: (b, l, l)
+
+    return gram_matrix
+
+class KernelOperator1D(nn.Module):
+    def __init__(self, lifting_dim, num_eigenfunc):
+        """
+        The kernel operator. Maps v_{t} to v_{t+1}.
+        Has hyperparameters
+        lifting_dim  - the latent dimensionality
+        num_eigenfunc   - the number of eigenfunctions
+        """
+        super(KernelOperator1D, self).__init__()
+
+        # linear transform
+        self.w_lin = nn.Linear(lifting_dim, lifting_dim)
+        
+        # kernel parameterisation
+        self.singular_vals = Parameter(torch.randn(num_eigenfunc, num_eigenfunc))
+        # self.singular_vals.requires_grad = True
+        
+    def forward(self, v_t, phi, psi, domain):
+        # First calculate inner product of phi * v_t 
+        # construct integrand-tensor  
+        # v_t = (batch_size = b, lifting_dim = d, grid_size = n)
+        # phi = (batch_size = b, num_eigenfunc = l, lifting_dim = d, grid_size = n)
+        # integrand = (batch_size = b, num_eigenfunc = l, grid_size = n)
+        # multiply for fixed b, n: v_t[b,:,n] with dim d, phi[b,:,:,n] with dim l, 
+        # outer product: phi[b,:,n] * v_t[b,:,n] - has dim: bln
+        integrand = torch.einsum('bldn,bdn->bln', phi, v_t)        
+        
+        
+        # calculate singular_values |self.singular_vals| * integral 
+        # self.singular_vals[:,:] * integral[b, :], where b (batch size) stays but the inner dim of the integral l is multiplied from left by sigma
+        intermedidiate = torch.einsum('lm, bmn->bl', self.singular_vals, integrand)
+        
+        # calculate sat the end by psi 
+        # psi = (batch_size = b, lifting_dim = d, num_eigenfunc = l, grid_size = n)
+        # kernel = (batch_size = b, lifting_dim = d, grid_size = n)
+        kernel = torch.einsum('bdln, bl->bdn', psi, intermedidiate)
+        
+        # Do final non-linearity to find full kernel operation
+        output = F.gelu((self.w_lin(v_t.permute(0,2,1))).permute(0,2,1) + kernel)
+
+        return output
+
+"""The full model"""
+class SVD1d(nn.Module):
+    def __init__(self, in_channel, num_eigenfunc, H, N_H, lifting_dim, grid_range, grid_size, 
+                 kernel_layers=4, out_dim=0, mlp_type=MLP1D, device='cuda'):
+        super(SVD1d, self).__init__()
+
+        self.grid_range = grid_range 
+        self.full_x_grid = torch.linspace(0, grid_range, grid_size).to(device)
+      
+        # Φ, Ψ generators
+        self.mlp_phi = mlp_type(in_channel, lifting_dim, num_eigenfunc, H, N_H)
+        self.mlp_psi = mlp_type(in_channel, lifting_dim, num_eigenfunc, H, N_H)
+
+        self.kernel  = KernelOperator1D(lifting_dim, num_eigenfunc)
+        self.kernel_layers = kernel_layers
+        
+        self.lift  = nn.Linear(2, lifting_dim) # input channel is 2: (x, a(x))
+        self.fc1 = nn.Linear(lifting_dim, 2*lifting_dim)
+        self.fc2 = nn.Linear(2*lifting_dim, out_dim)
+
+    def forward(self, a, x_res=100, ax_res=100, n_sigma=2):
+        # a = (batch_size, grid_size, 1)
+        grid = self.get_grid(a.shape, a.device)
+        # grid = (batch_size, grid_size, 1)
+        z = torch.cat((a, grid), dim=-1)
+        # z = (batch_size, grid_size, 2) (2: (a(x), x))
+        
+        domain = z[...,1]
+        # domain = (batch_size, grid_size)
+        
+        # lift input to construct v
+        v = torch.einsum('...ij->...ji', self.lift(z))
+        # v = (batch_size = b, lifting_dim = d, grid_size = n)
+        
+        # constructing the eigenfunctions
+        phi_t, sigma_phi, mu_phi  = (self.mlp_phi(z)) 
+        # phi_t = batch_size, lifting_dim, num_eigenfunc, grid_size
+        # לשכפל בכמות הבאצ׳ים
+        
+        gramm_phi = compute_gram_matrix_1d(phi_t, self.full_x_grid)
+        # gramm_phi = (batch_size = b, num_eigenfunc = l, num_eigenfunc = l)
+        
+       
+        phi = torch.einsum('bdln->bldn', phi_t)
+        # phi = (batch_size = b, num_eigenfunc = l, lifting_dim = d, grid_size = n)
+        
+        # constructing the eigenfunctions
+        psi, sigma_psi, mu_psi  = (self.mlp_psi(z))
+        # psi = (batch_size = b, lifting_dim = d, num_eigenfunc = l, grid_size = n)
+        
+        
+        gramm_psi = compute_gram_matrix_1d(psi, self.full_x_grid)
+        # gramm_psi = (batch_size = b, num_eigenfunc = l, num_eigenfunc = l)
+        
+
+        for _ in range(self.kernel_layers):
+            v = self.kernel(v, phi, psi, domain)
+
+        # permute for final projections
+        v = v.permute(0,2,1)
+        # final projecting function
+        v = self.fc1(v)
+        v = F.softplus(v)
+        output = self.fc2(v)
+
+        return output, gramm_phi, gramm_psi
+
+    def get_grid(self, shape, device):
+            # The grid of the solution
+            batchsize, size_x = shape[0], shape[1]
+            gridx = torch.tensor(np.linspace(0, self.grid_range, size_x), dtype=torch.float)
+            gridx = gridx.reshape(1, size_x, 1).repeat([batchsize, 1, 1])
+            return gridx.to(device)
+
